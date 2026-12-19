@@ -120,10 +120,21 @@ const click = el => el.dispatchEvent(new window.MouseEvent('click', { bubbles: t
   assert($('diffRow').hidden && $('sideRow').hidden, '双人模式隐藏难度/执子行');
   assert($('titleSub').textContent === '双人同屏', '双人模式副标题：双人同屏');
   click(document.querySelector('.cell[data-x="3"][data-y="3"]'));
+  const openingRow = $('mList').firstElementChild;
   click(document.querySelector('.cell[data-x="4"][data-y="4"]'));
   assert(document.querySelectorAll('.cell.on').length === 2, '双人交替落子');
   click($('undoBtn'));
   assert(document.querySelectorAll('.cell.on').length === 1, '双人撤销一手');
+  assert($('mList').childElementCount === 1 &&
+    $('mList').firstElementChild === openingRow && openingRow.classList.contains('cur'),
+    '悔棋保留首手节点并恢复当前手标记');
+  click(document.querySelector('.cell[data-x="5"][data-y="5"]'));
+  const latestRow = $('mList').lastElementChild;
+  assert($('mList').firstElementChild === openingRow && !openingRow.classList.contains('cur') &&
+    latestRow.classList.contains('cur') && latestRow.textContent === '2. 白F6', '改走只追加新手并移动标记');
+  click(latestRow.querySelector('b'));
+  assert(document.querySelector('.cell[data-x="5"][data-y="5"]').classList.contains('flash'), '改走后高亮新落点');
+  click($('undoBtn'));
   click($('undoBtn'));
   assert(document.querySelectorAll('.cell.on').length === 0, '双人撤销到空盘');
   assert(window.eval('S.started === false && S.timerRun === false && S.acc === 0'),

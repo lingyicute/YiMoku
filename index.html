@@ -3386,13 +3386,20 @@ function clearMoveFlash() {
 function renderMoveList() {
   mCount.textContent = S.moves.length + ' 手';
   if (!S.moves.length) { mList.innerHTML = '<li class="empty">暂无落子</li>'; return; }
-  let html = '';
-  S.moves.forEach((m, k) => {
-    html += '<li data-idx="' + m.i + '"' + (k === S.moves.length - 1 ? ' class="cur"' : '') +
-      ' title="点击高亮棋子"><span>' +
-      (k + 1) + '. ' + (m.p === BLACK ? '黑' : '白') + '</span><b>' + coord(m.x, m.y) + '</b></li>';
-  });
-  mList.innerHTML = html;
+  /* 落子和悔棋只改变末尾；重开和读档前 resetBoard 已清空棋谱。 */
+  if (mList.firstElementChild && mList.firstElementChild.classList.contains('empty')) mList.firstElementChild.remove();
+  while (mList.childElementCount > S.moves.length) mList.lastElementChild.remove();
+  if (mList.childElementCount < S.moves.length) {
+    if (mList.lastElementChild) mList.lastElementChild.classList.remove('cur');
+    let html = '';
+    for (let k = mList.childElementCount; k < S.moves.length; k++) {
+      const m = S.moves[k];
+      html += '<li data-idx="' + m.i + '" title="点击高亮棋子"><span>' +
+        (k + 1) + '. ' + (m.p === BLACK ? '黑' : '白') + '</span><b>' + coord(m.x, m.y) + '</b></li>';
+    }
+    mList.insertAdjacentHTML('beforeend', html);
+  }
+  mList.lastElementChild.classList.add('cur');
   mList.scrollTop = mList.scrollHeight;
 }
 
