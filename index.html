@@ -2957,8 +2957,7 @@ function guardAgainstVcf(b, ai, pick, ordered, t0, budget) {
    ============================================================ */
 const store = {
   get(k, d) { try { const v = localStorage.getItem('yimoku:' + k); return v === null ? d : v; } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem('yimoku:' + k, v); return true; } catch (e) { return false; } },
-  getJSON(k, d) { try { const v = localStorage.getItem('yimoku:' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+  set(k, v) { try { localStorage.setItem('yimoku:' + k, v); return true; } catch (e) { return false; } }
 };
 
 /* localStorage 可能含有任意 JSON：避免对象强制转换抛错，也不要把原型属性当成难度。 */
@@ -3177,10 +3176,10 @@ function saveSessionClock() {
       store.get('session', null) !== lastSessionJSON) return;
   saveSession();
 }
-function restoreSession() {
-  const s = store.getJSON('session', null);
-  if (!s || s.v !== 1 || !Array.isArray(s.moves) || !s.moves.length) return false;
+function restoreSession(raw) {
   try {
+    const s = JSON.parse(raw);
+    if (!s || s.v !== 1 || !Array.isArray(s.moves) || !s.moves.length) return false;
     if (s.mode !== 'ai' && s.mode !== 'pvp') return false;
     if (!validDiff(s.diff) || (s.side !== BLACK && s.side !== WHITE)) return false;
     if (s.moves.length >= N * N) return false;
@@ -3204,7 +3203,7 @@ function restoreSession() {
     /* 校验通过后再改动运行时状态，避免半途失败留下脏局面。 */
     S.mode = s.mode; S.diff = s.diff; S.side = s.side;
     saveSettings(); syncPills();
-    restartGame(true);                                // 清空棋盘/计时/在途 AI 任务（不动存档）
+    resetBoard();
     for (let k = 0; k < s.moves.length; k++) {
       const [x, y] = s.moves[k], i = idx(x, y), p = k % 2 === 0 ? BLACK : WHITE;
       S.board[i] = p;
@@ -3214,8 +3213,9 @@ function restoreSession() {
     markLast(S.moves[S.moves.length - 1].i);
     S.started = true; S.acc = acc; S.timerRun = false;
     startTimer();
-    updateStats(); renderMoveList(); updateStatus(); syncBoardState();
-    saveSession();
+    updateStats(); renderMoveList(); updateStatus();
+    /* 只认领最初读到的快照；重放期间别页可能已经换局或清档。 */
+    lastSessionJSON = raw;
     if (!isHuman(turn())) scheduleAI();
     return true;
   } catch (e) {
@@ -3702,9 +3702,8 @@ function undo() {
   updateStats(); renderMoveList(); updateStatus();
   saveSession();
 }
-/* keepSave：读档期间重置棋盘不得先把 yimoku:session 临时写成 null，
-   否则读档中途一旦失败（或页面此刻被关闭）就会丢掉尚好的存档。 */
-function restartGame(keepSave = false) {
+/* 读档也要重置界面，但不能写空存档或提前排程 AI 首手。 */
+function resetBoard() {
   cancelAI();
   clearWinTimer();
   clearMoveFlash();
@@ -3716,10 +3715,12 @@ function restartGame(keepSave = false) {
   S.prevLast = -1; S.prevCursor = -1; S.lastRecordSnapshot = null;
   resultBar.classList.remove('show');
   updateStats(); renderMoveList(); updateStatus();
-  if (!keepSave) {
-    saveSession();
-    if (S.mode === 'ai' && !isHuman(BLACK)) scheduleAI(); // AI 执黑则自动开局
-  }
+}
+function restartGame(initialSession = undefined) {
+  resetBoard();
+  /* 启动时只清理刚检查过的存档；手动重开则直接接管。 */
+  if (initialSession === undefined || store.get('session', null) === initialSession) saveSession();
+  if (!isHuman(BLACK)) scheduleAI();
 }
 
 /* ---------- 设置切换 ---------- */
@@ -3916,7 +3917,8 @@ function init() {
   syncPills();
   renderRecords();
   initAiWorker();
-  if (!restoreSession()) restartGame();   // 读档成功时由 restoreSession 自行重建局面
+  const raw = store.get('session', null);
+  if (!restoreSession(raw)) restartGame(raw);
 
   /* 主题 */
   $('themeBtn').addEventListener('click', () => {

@@ -22,7 +22,7 @@ const ok = (name, cond, extra) => {
 };
 const KEY = 'yimoku:session';
 
-function boot(session, prefs) {
+function boot(session, prefs, setup) {
   const errors = [];
   const vc = new VirtualConsole();
   vc.on('jsdomError', e => errors.push(e.message));
@@ -33,6 +33,7 @@ function boot(session, prefs) {
       w.localStorage.setItem('yimoku:seenHelp', '1');   // 跳过首次玩法弹窗
       if (session !== undefined) w.localStorage.setItem(KEY, JSON.stringify(session));
       for (const k in (prefs || {})) w.localStorage.setItem('yimoku:' + k, prefs[k]);
+      if (setup) setup(w);
     }
   });
   return { w: dom.window, d: dom.window.document, errors, close: () => dom.window.close() };
@@ -141,6 +142,36 @@ const clickCell = (w, d, x, y) => {
   ok('主动落子后：重新写档并补写计时', resumed && resumed.moves.length === 2 && resumed.acc >= 15000,
      JSON.stringify(resumed));
   close();
+}
+
+/* 读档和重放之间，另一个标签页可能已换局或删除存档。 */
+{
+  const first = { v: 1, mode: 'pvp', diff: 'easy', side: 1, moves: [[1, 1]], acc: 5000 };
+  const newer = JSON.stringify({ ...first, moves: [[2, 2]] });
+  for (const initial of [first, { v: 0 }, undefined]) {
+    for (const replacement of [newer, null]) {
+      if (!initial && replacement === null) continue;
+      const { w, d, close } = boot(initial, {}, w => {
+        const get = w.Storage.prototype.getItem;
+        w.Storage.prototype.getItem = function (key) {
+          const value = get.call(this, key);
+          if (key === KEY) {
+            w.Storage.prototype.getItem = get;
+            if (replacement === null) this.removeItem(KEY);
+            else this.setItem(KEY, replacement);
+          }
+          return value;
+        };
+      });
+      const label = `读档期间（v=${initial && initial.v}）${replacement ? '换局' : '删除'}`;
+      ok(label + '：不回写旧状态', w.localStorage.getItem(KEY) === replacement);
+      w.dispatchEvent(new w.Event('pagehide'));
+      ok(label + '：不接管新存档的计时', w.localStorage.getItem(KEY) === replacement);
+      clickCell(w, d, 3, 3);
+      ok(label + '：主动落子后可写档', JSON.parse(w.localStorage.getItem(KEY))?.moves.at(-1).join() === '3,3');
+      close();
+    }
+  }
 }
 
 /* 异步 storage 事件尚未送达时，结算和悔棋也不能覆盖别的标签页战绩。 */
