@@ -3226,10 +3226,10 @@ function restoreSession(raw) {
     markLast(S.moves[S.moves.length - 1].i);
     S.started = true; S.acc = acc; S.timerRun = false;
     startTimer();
-    updateStats(); renderMoveList(); updateStatus();
+    updateStats(); renderMoveList();
     /* 只认领最初读到的快照；重放期间别页可能已经换局或清档。 */
     lastSessionJSON = raw;
-    if (!isHuman(turn())) scheduleAI();
+    syncTurn();
     return true;
   } catch (e) {
     return false;
@@ -3498,10 +3498,9 @@ function doMove(x, y, automatic = false) {
     playStoneSound(p === WHITE);
     triggerHaptic('move');
     if (S.moves.length === N * N) endGame(0, null, automatic);
-    else if (!isHuman(turn())) scheduleAI();
   }
 
-  updateStats(); renderMoveList(); updateStatus();
+  updateStats(); renderMoveList(); syncTurn();
   if (!S.over) saveSession(automatic);
   return true;
 }
@@ -3626,12 +3625,16 @@ function cancelAI() {
     initAiWorker();
   }
 }
+/* 先确定是否需要 AI，再一次性刷新实时状态；Worker 回退重排时仍在思考，无需重绘。 */
+function syncTurn() {
+  if (!S.over && !isHuman(turn())) scheduleAI();
+  updateStatus();
+}
 function scheduleAI() {
   cancelAI();
   const p = turn();
   if (S.over || isHuman(p)) return;
   S.aiThinking = true;
-  updateStatus();
   const delay = { easy: 180, medium: 260, hard: 340, expert: 420 }[S.diff] || 260;
   const currentReq = ++S.aiReqId;
   const boardCopy = S.board.slice();
@@ -3745,13 +3748,13 @@ function resetBoard() {
   markWin(null); markLast(-1);
   S.lastRecordSnapshot = null;
   resultBar.classList.remove('show');
-  updateStats(); renderMoveList(); updateStatus();
+  updateStats(); renderMoveList();
 }
 function restartGame(initialSession = undefined) {
   resetBoard();
   /* 启动时只清理刚检查过的存档；手动重开则直接接管。 */
   if (initialSession === undefined || store.get('session', null, false) === initialSession) saveSession();
-  if (!isHuman(BLACK)) scheduleAI();
+  syncTurn();
 }
 
 /* ---------- 设置切换 ---------- */

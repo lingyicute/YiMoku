@@ -91,8 +91,13 @@ const click = el => el.dispatchEvent(new window.MouseEvent('click', { bubbles: t
   assert(document.activeElement === $('menuBtn'), '确认框关闭后焦点回到菜单按钮（实际：' + (document.activeElement && document.activeElement.id) + '）');
 
   /* ---- 落子 + AI 应手 ---- */
+  const statusChanges = new window.MutationObserver(() => {});
+  statusChanges.observe($('statusText'), { childList: true });
   click(document.querySelector('.cell[data-x="7"][data-y="7"]'));
   let stones = [...document.querySelectorAll('.cell')].filter(c => c.classList.contains('on'));
+  assert(statusChanges.takeRecords().length === 1 && $('statusText').textContent.includes('思考中'),
+    '落子后只更新一次 AI 思考状态');
+  statusChanges.disconnect();
   assert(stones.length === 1, '点击后落下 1 子（人执黑）');
   assert($('moveVal').textContent === '1', '手数 = 1');
   const h8 = document.querySelector('.cell[data-x="7"][data-y="7"]');
