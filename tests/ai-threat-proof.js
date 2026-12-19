@@ -78,6 +78,35 @@ function test(name, fn) {
   catch (error) { failed++; console.error('FAIL ' + name + ': ' + error.message); }
 }
 const e = engine();
+test('VCT root filters before the candidate cap at each depth', () => {
+  // Observe all root attempts without descending into a proof or stopping at a win.
+  const compare = new Function('performance', src + `
+    return (b, side) => {
+      const expected = [], actual = [];
+      for (let l = 2; l <= 5; l++) {
+        for (const c of vctCands(b, side, l)) expected.push([l, c.i]);
+      }
+      vctTry = (board, atk, i, l) => { actual.push([l, i]); return 0; };
+      vctRoot(b, side, 5, 0, 1e9);
+      return { expected, actual };
+    };`)({ now: () => 0 });
+  let seed = 123, capped = false;
+  for (let n = 0; n < 100; n++) {
+    const b = new Uint8Array(225);
+    for (let k = 0; k < 60; k++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const i = seed % 225;
+      if (!b[i]) b[i] = 1 + k % 2;
+    }
+    if (five(b, 1) || five(b, 2) || wins(b, 1).length || wins(b, 2).length) continue;
+    for (const side of [1, 2]) {
+      const { expected, actual } = compare(b, side);
+      if (expected.filter(([l]) => l === 4).length === 14) capped = true;
+      assert.deepEqual(actual, expected);
+    }
+  }
+  assert(capped, 'must exercise the root candidate cap');
+});
 test('VCT deepens past four without losing the root attack or changing the board', () => {
   const b = new Uint8Array(225);
   [55,123,125,161,172,69,139,130,144,157,140,80,99,98].forEach((i, k) => { b[i] = 1 + k % 2; });

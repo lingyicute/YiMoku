@@ -1678,23 +1678,24 @@ function vctDefences(b, atk, out, l) {
 }
 /* 攻方候选：造四或造活三，按威胁强度降序（剩余步数 l<=2 时活三来不及兑现，仅保留造四手；
    l===3 且盘面尚无活三时，单活三无眠三伴生必被一步封死，仅保留双活三或带眠三的复合活三） */
-function vctCands(b, atk, l) {
+function vctCands(b, atk, l, root = false) {
   const clLen = candidateBuf(b, 2);
   const out = [];
-  const needFour = (l !== undefined && l <= 2);
-  const baseO3 = l === 3 ? vctOpenThrees(b, atk) : 1;
+  const baseO3 = l === 3 || (root && l > 3) ? vctOpenThrees(b, atk) : 0;
   for (let q = 0; q < clLen; q++) {
     const i = CAND_BUF[q];
     pointTierEx(b, i % N, (i / N) | 0, atk);
     const t = P_RES.t;
     if (t === T.FIVE) return [{ i, k: 1e9 }];
     const hi = P_RES.hi, mid = P_RES.mid;
-    if (needFour ? (t >= T.FOUR) : (t >= T.FOUR || hi >= 2 || (hi === 1 && (baseO3 > 0 || mid > 0)))) {
-      out.push({ i, k: (t >= T.OFOUR ? 40 : 0) + (t >= T.FOUR ? 20 : 0) + hi * 4 + mid });
-    }
+    if (t < T.FOUR && !hi) continue;
+    const minLen = t >= T.FOUR ? 2 : (hi >= 2 || baseO3 || mid ? 3 : 4);
+    if (l < minLen) continue;
+    const k = (t >= T.OFOUR ? 40 : 0) + (t >= T.FOUR ? 20 : 0) + hi * 4 + mid;
+    out.push(root ? { i, k, minLen } : { i, k });
   }
   out.sort((a, c) => c.k - a.k || a.i - c.i);
-  if (out.length > VCT_CAND_CAP) out.length = VCT_CAND_CAP;
+  if (!root && out.length > VCT_CAND_CAP) out.length = VCT_CAND_CAP;
   return out;
 }
 /* ㉓ 防方反冲四（废四）强制应手：若攻方挡完对方单冲四后仍保有活三，该交换不消耗攻方威胁步数 l */
@@ -1779,15 +1780,15 @@ function vctRoot(b, atk, maxLen, t0, budget) {
      A zero budget may still return an immediate five above, but must not start a tree. */
   vctNodes = VCT_CAP; vctT0 = now(); vctDeadline = budget;
   if (maxLen <= 1 || vctStopped()) return null;
-  let best = null, bestLen = 1e9, fullCands = null;
+  /* 根局面与排序不变，只分级一次。每层先按最小步数筛选，再截断，避免挤掉浅层候选。 */
+  const cands = vctCands(b, atk, maxLen, true);
+  if (!cands.length) return null;
+  let best = null, bestLen = 1e9;
   for (let L = 2; L <= maxLen; L++) {
-    /* 只有 L=2、3 收紧筛选。根局面不变，从第 4 层起复用同一有序列表，仍逐层验证。 */
-    const cands = fullCands || vctCands(b, atk, L);
-    if (L === 4) {
-      if (!cands.length) return null;
-      fullCands = cands;
-    }
-    for (let q = 0; q < cands.length; q++) {
+    let tried = 0;
+    for (let q = 0; q < cands.length && tried < VCT_CAND_CAP; q++) {
+      if (cands[q].minLen > L) continue;
+      tried++;
       const r = vctTry(b, atk, cands[q].i, L, 0);
       if (r && r < bestLen) { bestLen = r; best = { i: cands[q].i, len: r }; if (r <= 2) return best; }
       if (vctStopped()) return best;
