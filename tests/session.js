@@ -144,6 +144,23 @@ const clickCell = (w, d, x, y) => {
   close();
 }
 
+/* 读取失败时写入仍可能成功，启动不能把未读到的存档当成空盘。 */
+{
+  const session = { v: 1, mode: 'pvp', diff: 'easy', side: 1, moves: [[1, 1]], acc: 5000 };
+  const { w, d, close } = boot(session, {}, w => {
+    const get = w.Storage.prototype.getItem;
+    w.Storage.prototype.getItem = function (key) {
+      if (key === KEY) throw new Error('denied');
+      return get.call(this, key);
+    };
+    w.readSession = () => get.call(w.localStorage, KEY);
+  });
+  ok('启动读取失败：保留原存档', w.readSession() === JSON.stringify(session));
+  clickCell(w, d, 2, 2);
+  ok('启动读取失败：主动落子后仍可写档', JSON.parse(w.readSession())?.moves[0].join() === '2,2');
+  close();
+}
+
 /* 读档和重放之间，另一个标签页可能已换局或删除存档。 */
 {
   const first = { v: 1, mode: 'pvp', diff: 'easy', side: 1, moves: [[1, 1]], acc: 5000 };

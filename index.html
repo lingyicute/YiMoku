@@ -3742,7 +3742,7 @@ function resetBoard() {
 function restartGame(initialSession = undefined) {
   resetBoard();
   /* 启动时只清理刚检查过的存档；手动重开则直接接管。 */
-  if (initialSession === undefined || store.get('session', null) === initialSession) saveSession();
+  if (initialSession === undefined || store.get('session', null, false) === initialSession) saveSession();
   if (!isHuman(BLACK)) scheduleAI();
 }
 
