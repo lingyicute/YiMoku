@@ -363,6 +363,19 @@ for (const denied of [true, false]) {
   close();
 }
 
+/* 有限但超出安全整数范围的计数相加会溢出，且无法逐局累加。 */
+{
+  const { d, close } = boot(undefined, { records: JSON.stringify({
+    total: 2 ** 53, ai: { win: '1e308', lose: 2 }, pvp: { b: 1e308, w: 1e308, draw: 3 },
+    best: { moves: 9, ms: 1e308, diff: 'easy' },
+  }) });
+  const text = id => d.getElementById(id).textContent;
+  ok('超大计数归零，保留正常字段', text('recTotal') === '0 局' && text('rPVP') === '3 局' &&
+    text('rAI') === '0 胜 2 负 · 0%');
+  ok('超大最佳用时按无效用时处理', text('rBest') === '9 手 · 00:00');
+  close();
+}
+
 /* 2d) localStorage 是不可信输入：原型键和无法转换为数字的对象也不得破坏启动。 */
 {
   const hostile = { toString: null, valueOf: null };
@@ -418,6 +431,7 @@ const bad = [
   ['坐标越界', { v: 1, mode: 'pvp', diff: 'easy', side: 1, moves: [[99, 7]], acc: 0 }],
   ['重复落点', { v: 1, mode: 'pvp', diff: 'easy', side: 1, moves: [[7, 7], [7, 7]], acc: 0 }],
   ['负计时', { v: 1, mode: 'pvp', diff: 'easy', side: 1, moves: [[7, 7]], acc: -5 }],
+  ["超大计时", { v: 1, mode: "pvp", diff: "easy", side: 1, moves: [[7, 7]], acc: "1e308" }],
   ['中途已分胜负', { v: 1, mode: 'pvp', diff: 'easy', side: 1,
     moves: [[3, 3], [10, 10], [4, 3], [11, 11], [5, 3], [12, 12], [6, 3], [13, 13], [7, 3]], acc: 0 }],
 ];
