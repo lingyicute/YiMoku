@@ -453,6 +453,10 @@ const click = el => el.dispatchEvent(new window.MouseEvent('click', { bubbles: t
     const third = workers[2], request = third.messages[0];
     third.onmessage({ data: { id: request.id, mv: { x: 8, y: 7 } } });
     assert(d.querySelectorAll('.cell.on').length === 2 && !w.eval('S.aiThinking'), '新 Worker 应正常落子');
+    third.onmessage({ data: { id: request.id, mv: { x: 9, y: 7 } } });
+    assert(d.querySelectorAll('.cell.on').length === 2 && !w.eval('S.aiThinking'), '重复回复不能替玩家落子');
+    third.onmessage({ data: { id: request.id, mv: { x: 8, y: 7 } } });
+    assert(!third.terminated, '相同回复重发不能销毁空闲 Worker');
     assert(!activeURLs.has(third.url), '收到回复后释放 Blob URL');
     w.eval('undo()');
     assert(!third.terminated && workers.length === 3, '正常回复后悔棋应复用空闲 Worker');

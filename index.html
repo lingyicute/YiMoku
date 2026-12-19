@@ -3567,7 +3567,7 @@ function initAiWorker() {
     const worker = new Worker(url);
     S.aiWorker = worker; aiWorkerRelease = release;
     worker.onmessage = function (e) {
-      if (S.aiWorker !== worker) return;
+      if (S.aiWorker !== worker || !aiWorkerBusy) return;
       const data = e.data;
       if (!data || data.id !== S.aiReqId) return;
       release();                                   // Worker 已成功跑起来，Blob 可释放
