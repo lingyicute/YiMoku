@@ -836,6 +836,30 @@ const click = el => el.dispatchEvent(new window.MouseEvent('click', { bubbles: t
     key('Escape');
   }
 
+  /* ---- 无法持久化时，手选主题在当前页仍应优先于系统偏好 ---- */
+  {
+    const mq = { matches: false, addEventListener(type, fn) { this.change = fn; } };
+    const { window: w } = new JSDOM(html, {
+      url: 'http://localhost/', runScripts: 'dangerously',
+      beforeParse(w) {
+        w.localStorage.setItem('yimoku:seenHelp', '1');
+        w.Storage.prototype.setItem = () => { throw new Error('storage full'); };
+        w.matchMedia = () => mq;
+      }
+    });
+    const root = w.document.documentElement, toggle = w.document.getElementById('themeBtn');
+    mq.matches = true; mq.change();
+    assert(root.dataset.theme === 'dark', '未手选时跟随系统深色');
+    toggle.click();
+    mq.matches = false; mq.change();
+    mq.matches = true; mq.change();
+    assert(root.dataset.theme === 'light' && toggle.getAttribute('aria-pressed') === 'false',
+      '写入失败后仍保留本页手选的浅色主题');
+    w.dispatchEvent(new w.StorageEvent('storage', { key: null }));
+    assert(root.dataset.theme === 'dark', '其他标签页清空偏好后重新跟随系统');
+    w.close();
+  }
+
   /* ---- matchMedia 返回 null 或抛错时页面仍能正常初始化 ---- */
   for (const [label, mm] of [['返回 null', () => null], ['抛错', () => { throw new Error('no matchMedia'); }]]) {
     const mmDom = new JSDOM(html, {

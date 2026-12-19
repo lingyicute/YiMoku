@@ -3111,7 +3111,13 @@ function updateSoundUI() {
 
 /* ---------- 主题 ---------- */
 const THEME_COLOR = { light: '#F5F3F8', dark: '#100D16' };   // 与 --bg / 深色顶栏 --bg2 一致
-const storedTheme = () => { const t = store.get('theme', null); return t === 'light' || t === 'dark' ? t : null; };
+/* 即使存储不可写，本页手选的主题也优先于系统偏好。 */
+let themeChoice = null;
+function loadTheme() {
+  const t = store.get('theme', null);
+  themeChoice = t === 'light' || t === 'dark' ? t : null;
+  applyTheme(themeChoice || systemTheme());
+}
 function systemTheme() {
   try {
     const mq = window.matchMedia && matchMedia('(prefers-color-scheme: dark)');
@@ -3132,7 +3138,7 @@ function watchSystemTheme() {
   try {
     const mq = window.matchMedia && matchMedia('(prefers-color-scheme: dark)');
     if (!mq) return;
-    const follow = () => { if (!storedTheme()) applyTheme(mq.matches ? 'dark' : 'light'); };
+    const follow = () => { if (!themeChoice) applyTheme(mq.matches ? 'dark' : 'light'); };
     if (mq.addEventListener) mq.addEventListener('change', follow);
     else if (mq.addListener) mq.addListener(follow);
   } catch (e) {}
@@ -3140,7 +3146,7 @@ function watchSystemTheme() {
 
 /* ---------- 存储加载 ---------- */
 function loadPrefs() {
-  applyTheme(storedTheme() || systemTheme());
+  loadTheme();
   const a = store.get('accent', null);
   document.documentElement.dataset.accent = ACCENTS.includes(a) ? a : 'purple';
   const m = store.get('mode', 'ai'); if (m === 'pvp' || m === 'ai') S.mode = m;
@@ -3929,9 +3935,9 @@ function init() {
 
   /* 主题 */
   $('themeBtn').addEventListener('click', () => {
-    const cur = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-    applyTheme(cur);
-    store.set('theme', cur);
+    themeChoice = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    applyTheme(themeChoice);
+    store.set('theme', themeChoice);
   });
   watchSystemTheme();
   /* 配色 / 菜单弹层 */
@@ -4015,7 +4021,7 @@ function init() {
 
   /* 另一标签页改动偏好、结束对局或清除记录时同步本页状态（key 为 null 表示 clear()）。 */
   window.addEventListener('storage', e => {
-    if (e.key === null || e.key === 'yimoku:theme') applyTheme(storedTheme() || systemTheme());
+    if (e.key === null || e.key === 'yimoku:theme') loadTheme();
     if (e.key === null || e.key === 'yimoku:accent') {
       const a = store.get('accent', null);
       document.documentElement.dataset.accent = ACCENTS.includes(a) ? a : 'purple';
