@@ -78,6 +78,15 @@ function test(name, fn) {
   catch (error) { failed++; console.error('FAIL ' + name + ': ' + error.message); }
 }
 const e = engine();
+test('VCT deepens past four without losing the root attack or changing the board', () => {
+  const b = new Uint8Array(225);
+  [55,123,125,161,172,69,139,130,144,157,140,80,99,98].forEach((i, k) => { b[i] = 1 + k % 2; });
+  const before = b.slice();
+  assert.equal(e.vctRoot(b, 1, 4, 0, 1e9), null);
+  assert.deepEqual(b, before);
+  assert.deepEqual(e.vctRoot(b, 1, 8, 0, 1e9), { i: 110, len: 5 });
+  assert.deepEqual(b, before);
+});
 // Legal sequence: D10 E10 H4 K9 E11 G12 E12 L10 G5 G10 E5; white to move.
 // J10 creates ONE jump-three. H11/F13/L8 can block it, but each permits H10
 // with two distinct winning points F10/K10. Every other reply permits H11

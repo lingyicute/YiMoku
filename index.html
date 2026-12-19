@@ -1779,9 +1779,14 @@ function vctRoot(b, atk, maxLen, t0, budget) {
      A zero budget may still return an immediate five above, but must not start a tree. */
   vctNodes = VCT_CAP; vctT0 = now(); vctDeadline = budget;
   if (maxLen <= 1 || vctStopped()) return null;
-  let best = null, bestLen = 1e9;
+  let best = null, bestLen = 1e9, fullCands = null;
   for (let L = 2; L <= maxLen; L++) {
-    const cands = vctCands(b, atk, L);
+    /* 只有 L=2、3 收紧筛选。根局面不变，从第 4 层起复用同一有序列表，仍逐层验证。 */
+    const cands = fullCands || vctCands(b, atk, L);
+    if (L === 4) {
+      if (!cands.length) return null;
+      fullCands = cands;
+    }
     for (let q = 0; q < cands.length; q++) {
       const r = vctTry(b, atk, cands[q].i, L, 0);
       if (r && r < bestLen) { bestLen = r; best = { i: cands[q].i, len: r }; if (r <= 2) return best; }
