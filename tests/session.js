@@ -231,7 +231,34 @@ for (const denied of [true, false]) {
   ok('重复 AI 终局不再计分', w.localStorage.getItem(key) === records && w.eval('S.records.total === 1'));
   w.eval('undo()');
   ok('旧页面悔棋不撤销别页结算', w.localStorage.getItem(key) === records);
-  first.close(); second.close();
+  const third = boot(pending);
+  const page = third.w;
+  page.localStorage.setItem(KEY, first.w.localStorage.getItem(KEY));
+  page.localStorage.setItem(key, records);
+  const get = page.Storage.prototype.getItem;
+  page.Storage.prototype.getItem = function (k) {
+    if (k === KEY) throw new Error('denied');
+    return get.call(this, k);
+  };
+  finish(page);
+  ok('无法核实存档时仍展示 AI 终局', page.eval('S.over && S.winner === 2'));
+  ok('无法核实存档时不重复计分或取得回滚快照',
+     page.localStorage.getItem(key) === records && page.eval('S.lastRecordSnapshot === null'));
+  first.close(); second.close(); third.close();
+
+  const blocked = boot(pending), tab = blocked.w;
+  const set = tab.Storage.prototype.setItem;
+  tab.Storage.prototype.setItem = function (k, value) {
+    if (k === KEY) throw new Error('denied');
+    return set.call(this, k, value);
+  };
+  finish(tab);
+  ok('清档失败：保留待应手棋局，不提前计分', tab.eval('S.over') &&
+     tab.localStorage.getItem('yimoku:records') === null && tab.localStorage.getItem(KEY) !== null);
+  const replay = boot(JSON.parse(tab.localStorage.getItem(KEY)));
+  finish(replay.w);
+  ok('重新加载后只结算一次', JSON.parse(replay.w.localStorage.getItem(key))?.ai.lose === 1);
+  blocked.close(); replay.close();
 }
 
 /* 异步 storage 事件尚未送达时，结算和悔棋也不能覆盖别的标签页战绩。 */

@@ -3168,13 +3168,15 @@ function saveSettings() {
 let lastSessionJSON = null;
 function saveSession(onlyIfUnchanged = false) {
   /* 自动应手与补写计时一样，不应抢走另一标签页更新后的存档；主动操作仍可重新写档。 */
-  if (onlyIfUnchanged && (lastSessionJSON === null || store.get('session', null) !== lastSessionJSON)) return;
+  if (onlyIfUnchanged && (lastSessionJSON === null || store.get('session', null) !== lastSessionJSON)) return false;
   const session = !S.moves.length || S.over ? null : {
     v: 1, mode: S.mode, diff: S.diff, side: S.side,
     moves: S.moves.map(m => [m.x, m.y]), acc: Math.round(elapsedMs())
   };
   const raw = JSON.stringify(session);
-  if (store.set('session', raw)) lastSessionJSON = raw;
+  if (!store.set('session', raw)) return false;
+  lastSessionJSON = raw;
+  return true;
 }
 function saveSessionClock() {
   /* 仅补写本页最后一次保存的局面；另一标签页已更新或删除时不要覆盖它。 */
@@ -3495,7 +3497,7 @@ function doMove(x, y, automatic = false) {
   }
 
   updateStats(); renderMoveList(); updateStatus();
-  saveSession(automatic);
+  if (!S.over) saveSession(automatic);
   return true;
 }
 function endGame(winner, cells, automatic = false) {
@@ -3524,8 +3526,9 @@ function endGame(winner, cells, automatic = false) {
     resultText.textContent = head + ' · 第 ' + S.moves.length + ' 手 · 用时 ' + fmt(elapsedMs());
   }
   bar.classList.add('show');
-  /* 另一页可能已结算同一手并清档。旧页仍展示终局，但不重复计分或取得回滚快照。 */
-  if (automatic && lastSessionJSON !== null && store.get('session', null, lastSessionJSON) !== lastSessionJSON) {
+  /* AI 终局只核对并清档一次。无法确认或清除原存档时，别页可能已结算或仍能重放，
+     只展示结果。若从未成功存档，则保留无存储环境下的内存计分。 */
+  if (!saveSession(automatic) && automatic && lastSessionJSON !== null) {
     refreshRecords();
     return;
   }
