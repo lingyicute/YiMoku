@@ -339,6 +339,16 @@ const click = el => el.dispatchEvent(new window.MouseEvent('click', { bubbles: t
   assert(document.querySelectorAll('.cell.on').length === 0, '面板打开时点击棋盘不得落子');
   assert(!$('palettePop').classList.contains('open'), '外部点击关闭配色面板');
 
+  /* 悔棋和重开不应改写未参与对局的空格。 */
+  {
+    window.eval('setMode("pvp"); doMove(7,7); doMove(6,5)');
+    const observer = new window.MutationObserver(() => {});
+    observer.observe(document.querySelector('.cell[data-x="0"][data-y="0"]'), { attributes: true });
+    window.eval('undo(); restartGame()');
+    assert(!observer.takeRecords().length, '悔棋和重开跳过未变化的空格');
+    observer.disconnect();
+  }
+
   /* ---- 悔棋与重开清掉棋谱高亮与无效落子抖动类，空盘上不得残留状态类 ---- */
   window.eval('setMode("pvp")');
   click(document.querySelector('.cell[data-x="7"][data-y="7"]'));

@@ -3695,7 +3695,7 @@ function undo() {
   cancelAI();
   clearWinTimer();
   clearMoveFlash();
-  for (let i = 0; i < N * N; i++) cellsEl[i].classList.remove('wig');
+  for (const el of boardEl.querySelectorAll('.wig')) el.classList.remove('wig');
   const wasOver = S.over;
   let n = 1;
   if (S.mode === 'ai' && turn() === S.side) n = 2;   // 已回到我方回合 → 撤一对
@@ -3728,12 +3728,14 @@ function resetBoard() {
   cancelAI();
   clearWinTimer();
   clearMoveFlash();
-  S.board = makeBoard(); S.moves = []; S.over = false; S.winner = 0;
+  /* 只重绘原有棋子；末手、胜线和光标分别由 markLast、markWin、syncBoardState 清理。 */
+  S.board = makeBoard();
+  S.moves.forEach(m => paintCell(m.i));
+  S.moves = []; S.over = false; S.winner = 0;
   S.started = false; S.acc = 0; S.timerRun = false; S.cursorVisible = false;
   syncClockTick();
   markWin(null); markLast(-1);
-  for (let i = 0; i < N * N; i++) { if (cellsEl[i].classList.contains('on')) paintCell(i); cellsEl[i].classList.remove('cursor', 'win', 'last', 'wig'); }
-  S.prevLast = -1; S.prevCursor = -1; S.lastRecordSnapshot = null;
+  S.lastRecordSnapshot = null;
   resultBar.classList.remove('show');
   updateStats(); renderMoveList(); updateStatus();
 }
