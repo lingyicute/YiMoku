@@ -2956,7 +2956,7 @@ function guardAgainstVcf(b, ai, pick, ordered, t0, budget) {
    应用层（浏览器）
    ============================================================ */
 const store = {
-  get(k, d) { try { const v = localStorage.getItem('yimoku:' + k); return v === null ? d : v; } catch (e) { return d; } },
+  get(k, d, onError = d) { try { const v = localStorage.getItem('yimoku:' + k); return v === null ? d : v; } catch (e) { return onError; } },
   set(k, v) { try { localStorage.setItem('yimoku:' + k, v); return true; } catch (e) { return false; } }
 };
 
@@ -3434,8 +3434,10 @@ function recordsFromJSON(raw) {
   try { return normalizeRecords(raw === null ? null : JSON.parse(raw)); }
   catch (e) { return freshRecords(); }
 }
+/* true：已换档；false：快照未变；null：读取失败，只更新内存。 */
 function refreshRecords() {
-  const raw = store.get('records', null);
+  const raw = store.get('records', null, false);
+  if (raw === false) return null;
   if (raw === lastRecordsJSON) return false;
   lastRecordsJSON = raw;
   S.records = recordsFromJSON(raw);
@@ -3449,7 +3451,7 @@ function writeRecords() {
   if (store.set('records', raw)) lastRecordsJSON = raw;
 }
 function recordResult() {
-  refreshRecords();
+  const refreshed = refreshRecords();
   S.lastRecordSnapshot = JSON.parse(JSON.stringify(S.records));
   const r = S.records;
   r.total++;
@@ -3467,7 +3469,7 @@ function recordResult() {
     else if (S.winner === BLACK) r.pvp.b++;
     else r.pvp.w++;
   }
-  writeRecords();
+  if (refreshed !== null) writeRecords();
   renderRecords();
 }
 
@@ -3701,9 +3703,10 @@ function undo() {
   markLast(S.moves.length ? S.moves[S.moves.length - 1].i : -1);
   markWin(null);
   if (wasOver && S.lastRecordSnapshot) {
-    if (!refreshRecords()) {
+    const refreshed = refreshRecords();
+    if (!refreshed) {
       S.records = S.lastRecordSnapshot;
-      writeRecords();
+      if (refreshed !== null) writeRecords();
       renderRecords();
     }
     S.lastRecordSnapshot = null;

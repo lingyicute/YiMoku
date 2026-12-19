@@ -174,6 +174,29 @@ const clickCell = (w, d, x, y) => {
   }
 }
 
+/* 读不到战绩不等于战绩已删除；无法核对快照时也不能写回。 */
+for (const denied of [true, false]) {
+  const records = JSON.stringify({ total: 3, pvp: { w: 3 } });
+  const { w, d, close } = boot(undefined, { mode: 'pvp', records });
+  const key = 'yimoku:records', get = w.Storage.prototype.getItem;
+  if (denied) {
+    w.localStorage.setItem(key, JSON.stringify({ total: 4, pvp: { w: 4 } }));
+    w.Storage.prototype.getItem = function (k) {
+      if (k === key) throw new Error('denied');
+      return get.call(this, k);
+    };
+  } else w.localStorage.removeItem(key);
+  const before = get.call(w.localStorage, key);
+  [[0,0],[0,1],[1,0],[1,1],[2,0],[2,1],[3,0],[3,1],[4,0]].forEach(([x,y]) => clickCell(w, d, x, y));
+  if (denied) {
+    ok('战绩读取失败：按内存战绩结算', w.eval('S.records.pvp.w === 3 && S.records.pvp.b === 1'));
+    ok('战绩读取失败：结算不覆盖别页战绩', get.call(w.localStorage, key) === before);
+    w.eval('undo()');
+    ok('战绩读取失败：悔棋只回滚本页', w.eval('S.records.total === 3') && get.call(w.localStorage, key) === before);
+  } else ok('战绩已删除：从零开始结算', JSON.parse(w.localStorage.getItem(key)).total === 1);
+  close();
+}
+
 /* 异步 storage 事件尚未送达时，结算和悔棋也不能覆盖别的标签页战绩。 */
 {
   const { w, d, close } = boot();
