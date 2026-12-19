@@ -409,6 +409,38 @@ const click = el => el.dispatchEvent(new window.MouseEvent('click', { bubbles: t
     S.mode = window.__keepMode; restartGame();
   `);
 
+  /* ---- 计时按下一秒边界刷新；后台只停刷新，不停计时 ---- */
+  {
+    let ms = 0, hidden = false;
+    const timers = new Map();
+    const clockDom = new JSDOM(html, {
+      url: 'http://localhost/', runScripts: 'dangerously', pretendToBeVisual: true,
+      beforeParse(w) {
+        w.performance.now = () => ms;
+        Object.defineProperty(w.document, 'visibilityState', { get: () => hidden ? 'hidden' : 'visible' });
+        w.setTimeout = (fn, delay) => { timers.set(fn, delay); return fn; };
+        w.clearTimeout = fn => timers.delete(fn);
+        w.localStorage.setItem('yimoku:session', JSON.stringify({
+          v: 1, mode: 'pvp', diff: 'easy', side: 1, moves: [[7, 7]], acc: 1750,
+        }));
+      },
+    });
+    const w = clockDom.window, d = w.document;
+    const tick = () => w.eval('clockTick');
+    const time = () => d.getElementById('timeVal').textContent;
+    const visibility = () => d.dispatchEvent(new w.Event('visibilitychange'));
+    const first = tick();
+    assert(time() === '00:01' && timers.get(first) === 250, '读档后对齐下一秒');
+    ms = 350; timers.delete(first); first();
+    assert(time() === '00:02' && timers.get(tick()) === 900, '回调延迟后重新对齐');
+    const pending = tick();
+    hidden = true; visibility();
+    assert(!timers.has(pending) && tick() === null, '后台取消计时刷新');
+    ms = 5250; hidden = false; visibility();
+    assert(time() === '00:07' && timers.get(tick()) === 1000, '返回前台立即显示累计用时');
+    w.close();
+  }
+
   /* ---- Worker 生命周期：可控计时与消息，避免依赖真实搜索速度 ---- */
   function workerFixture(options = {}) {
     const workers = [], activeURLs = new Set(), timers = new Map();

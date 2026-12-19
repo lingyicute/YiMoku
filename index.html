@@ -3250,7 +3250,6 @@ function elapsedMs() { return S.acc + (S.timerRun ? now() - S.t0 : 0); }
 function startTimer() {
   if (S.timerRun) return;
   S.timerRun = true; S.t0 = now();
-  updateTime();
   syncClockTick();
 }
 function stopTimer() {
@@ -3259,20 +3258,25 @@ function stopTimer() {
   updateTime();
   syncClockTick();
 }
-/* 250ms 刷新只在计时进行中挂着：开局前、终局后不再每秒空转唤醒 4 次。
-   直接改写 S.timerRun 的路径（重开等）由回调自行摘除。 */
+/* 只在前台对齐下一秒；回调延迟或返回页面时按实际用时重新校准。 */
 let clockTick = null;
 function syncClockTick() {
-  if (S.timerRun && clockTick === null) {
-    clockTick = setInterval(() => { if (S.timerRun) updateTime(); else syncClockTick(); }, 250);
-  } else if (!S.timerRun && clockTick !== null) {
-    clearInterval(clockTick); clockTick = null;
+  if (!S.timerRun || document.visibilityState === 'hidden') {
+    if (clockTick !== null) clearTimeout(clockTick);
+    clockTick = null;
+    return;
   }
+  if (clockTick !== null) return;
+  const ms = elapsedMs();
+  updateTime(ms);
+  clockTick = setTimeout(() => {
+    clockTick = null;
+    syncClockTick();
+  }, Math.ceil(1000 - ms % 1000));
 }
 let lastClockText = '';
-function updateTime() {
-  /* 250ms 的刷新只为推进「秒」：同一秒内跳过重复赋值，免得白白替换文本节点、触发样式重算。 */
-  const text = fmt(elapsedMs());
+function updateTime(ms = elapsedMs()) {
+  const text = fmt(ms);
   if (text === lastClockText) return;
   lastClockText = text;
   timeVal.textContent = text;
@@ -4043,7 +4047,10 @@ function init() {
 
   /* 页面离开/转入后台时补写计时，但不覆盖其他标签页写入的存档。 */
   window.addEventListener('pagehide', saveSessionClock);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveSessionClock(); });
+  document.addEventListener('visibilitychange', () => {
+    syncClockTick();
+    if (document.visibilityState === 'hidden') saveSessionClock();
+  });
 
   /* 另一标签页改动偏好、结束对局或清除记录时同步本页状态（key 为 null 表示 clear()）。 */
   window.addEventListener('storage', e => {
