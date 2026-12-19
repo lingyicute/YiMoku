@@ -197,6 +197,26 @@ for (const denied of [true, false]) {
   close();
 }
 
+/* 两页恢复同一盘待 AI 应手的棋，先结算的一页已清档。 */
+{
+  const pending = { v: 1, mode: 'ai', side: 1, diff: 'easy', acc: 5000,
+    moves: [[0,0],[0,1],[1,0],[1,1],[2,0],[2,1],[3,0],[3,1],[6,7]] };
+  const first = boot(pending), second = boot(pending);
+  const finish = w => w.eval('cancelAI(); doMove(4, 1, true)');
+  finish(first.w);
+  const key = 'yimoku:records', records = first.w.localStorage.getItem(key);
+  ok('首个 AI 终局正常计分', JSON.parse(records)?.ai.lose === 1);
+  const { w } = second;
+  w.localStorage.setItem(KEY, first.w.localStorage.getItem(KEY));
+  w.localStorage.setItem(key, records);
+  finish(w);
+  ok('重复 AI 终局仍显示结果', w.eval('S.over && S.winner === 2'));
+  ok('重复 AI 终局不再计分', w.localStorage.getItem(key) === records && w.eval('S.records.total === 1'));
+  w.eval('undo()');
+  ok('旧页面悔棋不撤销别页结算', w.localStorage.getItem(key) === records);
+  first.close(); second.close();
+}
+
 /* 异步 storage 事件尚未送达时，结算和悔棋也不能覆盖别的标签页战绩。 */
 {
   const { w, d, close } = boot();

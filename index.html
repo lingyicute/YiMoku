@@ -3486,11 +3486,11 @@ function doMove(x, y, automatic = false) {
 
   const wl = winLine(S.board, x, y);
   if (wl) {
-    endGame(p, wl);
+    endGame(p, wl, automatic);
   } else {
     playStoneSound(p === WHITE);
     triggerHaptic('move');
-    if (S.moves.length === N * N) endGame(0, null);
+    if (S.moves.length === N * N) endGame(0, null, automatic);
     else if (!isHuman(turn())) scheduleAI();
   }
 
@@ -3498,7 +3498,7 @@ function doMove(x, y, automatic = false) {
   saveSession(automatic);
   return true;
 }
-function endGame(winner, cells) {
+function endGame(winner, cells, automatic = false) {
   clearWinTimer();
   S.over = true; S.winner = winner; stopTimer();
   if (cells) {
@@ -3524,6 +3524,11 @@ function endGame(winner, cells) {
     resultText.textContent = head + ' · 第 ' + S.moves.length + ' 手 · 用时 ' + fmt(elapsedMs());
   }
   bar.classList.add('show');
+  /* 另一页可能已结算同一手并清档。旧页仍展示终局，但不重复计分或取得回滚快照。 */
+  if (automatic && lastSessionJSON !== null && store.get('session', null, lastSessionJSON) !== lastSessionJSON) {
+    refreshRecords();
+    return;
+  }
   recordResult();
 }
 /* Worker 自举：主脚本用 ENGINE_START / ENGINE_END 两个标记圈出纯引擎段，
