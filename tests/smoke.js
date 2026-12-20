@@ -701,9 +701,23 @@ const click = el => el.dispatchEvent(new window.MouseEvent('click', { bubbles: t
     kd('ArrowRight');
     assert($('board').classList.contains('showcur'), '方向键唤出键盘光标');
     const c33 = document.querySelector('.cell[data-x="3"][data-y="3"]');
+    const classes = $('board').classList, toggle = classes.toggle;
+    let syncs = 0;
+    classes.toggle = function (name, force) {
+      if (name === 'showcur') syncs++;
+      return toggle.call(this, name, force);
+    };
     c33.dispatchEvent(new window.MouseEvent('click', { bubbles: true, detail: 1 }));
     assert(!$('board').classList.contains('showcur') && !c33.classList.contains('cursor'),
       '鼠标/触屏点击落子后应隐藏键盘光标环');
+    assert(syncs === 1, '点击落子只同步一次棋盘');
+    kd('Enter');
+    assert(c33.classList.contains('cursor') && c33.classList.contains('wig'), '重复落子仍显示键盘光标和占位提示');
+    kd('ArrowRight');
+    syncs = 0;
+    kd(' ');
+    assert(syncs === 1 && document.querySelector('.cell.cursor.on2'), '键盘落子只同步一次棋盘');
+    delete classes.toggle;
     kd('ArrowLeft');
     assert($('board').classList.contains('showcur'), '再次按方向键重新显示光标');
     $('board').dispatchEvent(new window.Event('pointerdown', { bubbles: true }));

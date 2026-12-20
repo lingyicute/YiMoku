@@ -3655,16 +3655,21 @@ function safeAiMove(board, diff, p) {
   return pick < 0 ? null : { x: pick % N, y: (pick / N) | 0, i: pick };
 }
 function tryPlace(x, y) {
-  if (S.over || S.aiThinking) return;
+  if (S.over || S.aiThinking) return false;
   const p = turn();
-  if (!isHuman(p) || !inB(x, y)) return;
+  if (!isHuman(p) || !inB(x, y)) return false;
   const i = idx(x, y);
   if (S.board[i]) {
     const el = cellsEl[i];
     if (el) { el.classList.remove('wig'); void el.offsetWidth; el.classList.add('wig'); }
-    return;
+    return false;
   }
-  doMove(x, y);
+  return doMove(x, y);
+}
+
+function placeAtCursor() {
+  /* 落子成功时 syncTurn 已同步棋盘；只有未落子时才需单独更新光标。 */
+  if (!tryPlace(S.cursor.x, S.cursor.y)) syncBoardState();
 }
 
 /* ---------- 撤销 / 重开 ---------- */
@@ -3898,8 +3903,7 @@ function onKey(e) {
     e.preventDefault();
     if (e.repeat || S.over || S.aiThinking) return;
     S.cursorVisible = true;
-    tryPlace(S.cursor.x, S.cursor.y);
-    syncBoardState();
+    placeAtCursor();
     return;
   }
   if (k === 'z') { e.preventDefault(); if (!e.repeat) undo(); return; }
@@ -3997,8 +4001,7 @@ function init() {
     if (!c) return;
     if (e.detail > 0) S.cursorVisible = false;
     S.cursor.x = +c.dataset.x; S.cursor.y = +c.dataset.y;
-    tryPlace(S.cursor.x, S.cursor.y);
-    syncBoardState();
+    placeAtCursor();
   });
 
   /* 按钮 */
