@@ -3090,8 +3090,9 @@ function updateSoundUI() {
 const THEME_COLOR = { light: '#F5F3F8', dark: '#100D16' };   // 与 --bg / 深色顶栏 --bg2 一致
 /* 即使存储不可写，本页手选的主题也优先于系统偏好。 */
 let themeChoice = null;
-function loadTheme() {
-  const t = store.get('theme', null);
+function loadTheme(sync = false) {
+  const t = store.get('theme', null, sync ? false : null);
+  if (t === false) return;
   themeChoice = t === 'light' || t === 'dark' ? t : null;
   applyTheme(themeChoice || systemTheme());
 }
@@ -4024,15 +4025,20 @@ function init() {
 
   /* 另一标签页改动偏好、结束对局或清除记录时同步本页状态（key 为 null 表示 clear()）。 */
   window.addEventListener('storage', e => {
-    if (e.key === null || e.key === 'yimoku:theme') loadTheme();
+    if (e.key === null || e.key === 'yimoku:theme') loadTheme(true);
     if (e.key === null || e.key === 'yimoku:accent') {
-      const a = store.get('accent', null);
-      document.documentElement.dataset.accent = ACCENTS.includes(a) ? a : 'purple';
-      syncSwatches();
+      const a = store.get('accent', null, false);
+      if (a !== false) {
+        document.documentElement.dataset.accent = ACCENTS.includes(a) ? a : 'purple';
+        syncSwatches();
+      }
     }
     if (e.key === null || e.key === 'yimoku:sound') {
-      S.sound = store.get('sound', '1') === '1';
-      updateSoundUI();
+      const sound = store.get('sound', '1', false);
+      if (sound !== false) {
+        S.sound = sound === '1';
+        updateSoundUI();
+      }
     }
     if (e.key === null || e.key === 'yimoku:records') {
       refreshRecords(); // 已过期的事件若对应当前值，不应作废本页仍有效的快照

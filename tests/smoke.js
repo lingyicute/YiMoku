@@ -922,8 +922,23 @@ const click = el => el.dispatchEvent(new window.MouseEvent('click', { bubbles: t
     mq.matches = true; mq.change();
     assert(root.dataset.theme === 'light' && toggle.getAttribute('aria-pressed') === 'false',
       '写入失败后仍保留本页手选的浅色主题');
+    w.document.querySelector('.swatch[data-accent="blue"]').click();
+    const sound = w.document.getElementById('mSound');
+    sound.click();
+    const get = w.Storage.prototype.getItem;
+    w.Storage.prototype.getItem = () => { throw new Error('denied'); };
+    for (const key of ['theme', 'accent', 'sound']) {
+      w.dispatchEvent(new w.StorageEvent('storage', { key: 'yimoku:' + key }));
+    }
+    assert(sound.getAttribute('aria-checked') === 'false', '同步时读取失败不得取消静音');
+    assert(root.dataset.accent === 'blue', '同步时读取失败保留手选配色');
+    mq.change();
+    assert(root.dataset.theme === 'light', '同步时读取失败仍以手选主题为准');
+    w.Storage.prototype.getItem = get;
     w.dispatchEvent(new w.StorageEvent('storage', { key: null }));
     assert(root.dataset.theme === 'dark', '其他标签页清空偏好后重新跟随系统');
+    assert(root.dataset.accent === 'purple' && sound.getAttribute('aria-checked') === 'true',
+      '确认偏好已删除后恢复默认配色和音效');
     w.close();
   }
 
