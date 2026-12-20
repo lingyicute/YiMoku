@@ -106,10 +106,19 @@ for (let t = 0; t < BOARDS; t++) {
       const c2 = NO_LEAF.candidateList(b, r);
       ck(c1.length === c2.length && c1.every((v, i) => v === c2[i]), 'candidateList r=' + r + ' 等价 t=' + t);
     } else {
-      // 验证收紧后的每一个候选确实都是原版候选的子集
-      const c2 = NO_LEAF.candidateList(b, r);
-      const set2 = new Set(c2);
-      ck(c1.every(v => set2.has(v)), 'AI_LINE_CAND 必须是原候选的严格真子集 t=' + t);
+      // 从完整方形邻域独立筛出四条线上的候选，同时核对遗漏、重复和顺序。
+      const empty = !b.some(Boolean);
+      const expected = NO_LEAF.candidateList(b, r).filter(i => {
+        if (empty) return true; // 空盘只选天元
+        const x = i % 15, y = (i / 15) | 0;
+        for (let yy = Math.max(0, y - 2); yy <= Math.min(14, y + 2); yy++) {
+          for (let xx = Math.max(0, x - 2); xx <= Math.min(14, x + 2); xx++) {
+            if (b[yy * 15 + xx] && (x === xx || y === yy || Math.abs(x - xx) === Math.abs(y - yy))) return true;
+          }
+        }
+        return false;
+      });
+      ck(c1.length === expected.length && c1.every((v, i) => v === expected[i]), 'AI_LINE_CAND 等价 t=' + t);
     }
   }
 }
