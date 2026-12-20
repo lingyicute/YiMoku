@@ -3518,11 +3518,10 @@ function endGame(winner, cells, automatic = false) {
   bar.classList.add('show');
   /* 自动应手无法核实或清档时，别页可能已经结算。玩家主动落子也要防止
      清档失败后重放同一局；从未存下棋谱时仍可在内存计分。 */
-  if (!saveSession(automatic) && lastSessionJSON !== null) {
-    if (automatic || (lastSessionJSON !== 'null' && store.get('session', null, lastSessionJSON) === lastSessionJSON)) {
-      refreshRecords();
-      return;
-    }
+  if (!saveSession(automatic) && lastSessionJSON !== null && lastSessionJSON !== 'null' &&
+      (automatic || store.get('session', null, lastSessionJSON) === lastSessionJSON)) {
+    refreshRecords();
+    return;
   }
   recordResult();
 }

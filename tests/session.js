@@ -214,6 +214,23 @@ for (const denied of [true, false]) {
   close();
 }
 
+/* 启动时已写入空档，之后存储被禁用：本局没有可供重放的棋谱。 */
+{
+  const { w, d, close } = boot();
+  ok('启动时已写入空档', w.localStorage.getItem(KEY) === 'null');
+  Object.defineProperty(w, 'localStorage', { configurable: true, value: {
+    getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); }
+  } });
+  for (let x = 0; x < 5; x++) {
+    clickCell(w, d, x, x % 2 + 3);
+    w.eval(`cancelAI(); doMove(${x}, 1, true)`);
+  }
+  ok('未存下任何一手时 AI 胜局仍计入内存', w.eval('S.over && S.records.ai.lose === 1 && S.records.total === 1'));
+  w.eval('undo()');
+  ok('悔棋回滚内存中的 AI 胜局', w.eval('!S.over && S.records.total === 0 && S.moves.length === 8'));
+  close();
+}
+
 /* 两页恢复同一盘待 AI 应手的棋，先结算的一页已清档。 */
 {
   const pending = { v: 1, mode: 'ai', side: 1, diff: 'easy', acc: 5000,
