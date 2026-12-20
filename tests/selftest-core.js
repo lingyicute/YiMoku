@@ -280,14 +280,14 @@ function selfTest() {
   assert(openThreeCount(b, BLACK, 8) === 0, 'O.XXX.O 两端之外被堵死，不能成活四，不计为活三');
 
   /* ---- 固定深度 + 超大预算的着法快照（不是这些着法最优的证明）---- */
-  /* 半径 2 覆盖修复后，d5 的 #5 L8→H7、#7 L7→F8；其余快照不变。
+  /* 修正双空隔棋型后，d5 的 #5 H7→H5；其余快照不变。
      PVS 的正确性另由 tests/ai-search-integrity.js 在固定候选策略下与全窗搜索对拍。 */
   const goldens = [
     { seq: [[7,7],[8,8],[7,8]], d: 5, mv: 'H10' },
     { seq: [[7,7],[8,8],[7,8]], d: 6, mv: 'G10' },
     { seq: [[7,7],[8,7],[7,8],[6,7],[9,6],[8,8],[10,7],[6,8],[7,9],[9,8],[5,7],[11,8]], d: 5, mv: 'H7' },
     { seq: [[7,7],[8,7],[7,8],[6,7],[9,6],[8,8],[10,7],[6,8],[7,9],[9,8],[5,7],[11,8]], d: 6, mv: 'H7' },
-    { seq: [[3,3],[5,5],[7,7],[9,6],[11,9],[6,10],[12,13],[4,10],[6,4],[8,5],[9,8],[11,7]], d: 5, mv: 'H7' },
+    { seq: [[3,3],[5,5],[7,7],[9,6],[11,9],[6,10],[12,13],[4,10],[6,4],[8,5],[9,8],[11,7]], d: 5, mv: 'H5' },
     { seq: [[3,3],[5,5],[7,7],[9,6],[11,9],[6,10],[12,13],[4,10],[6,4],[8,5],[9,8],[11,7]], d: 6, mv: 'H5' },
     { seq: [[7,7],[7,8],[8,7],[8,8],[6,7],[9,7],[7,6],[7,9],[5,5],[10,10],[6,6],[9,9]], d: 5, mv: 'F8' },
     { seq: [[7,7],[7,8],[8,7],[8,8],[6,7],[9,7],[7,6],[7,9],[5,5],[10,10],[6,6],[9,9]], d: 6, mv: 'L7' },
@@ -366,6 +366,27 @@ function selfTest() {
   b[idx(8, 8)] = b[idx(9, 8)] = BLACK;
   assert(pointTierEx(b, 11, 8, BLACK).t === T.BROKEN && pointTierEx(b, 11, 8, BLACK).hi === 1,
     '两端皆空的跳活三 _BB_B_ 仍应保持 T.BROKEN 且 hi===1');
+
+  /* 两个空隔不能合算成一个跳活三；任一侧真能补成活四时仍按跳活三计。 */
+  for (const p of [BLACK, WHITE]) {
+    for (const [row, tier] of [['__X_+_X__', T.THREE], ['OX_+X_XO', T.THREE],
+                              ['_X_+X_XO', T.BROKEN], ['OX_X+_X_', T.BROKEN]]) {
+      b = makeBoard();
+      const x = 3 + row.indexOf('+'), i = idx(x, 7);
+      for (let k = 0; k < row.length; k++) {
+        if (row[k] === 'X') b[idx(3 + k, 7)] = p;
+        if (row[k] === 'O') b[idx(3 + k, 7)] = other(p);
+      }
+      const hi = tier === T.BROKEN ? 1 : 0;
+      const pt = pointTierEx(b, x, 7, p);
+      assert(pt.t === tier && pt.hi === hi && pt.mid === 1 - hi, row + ' 单点评分');
+      initIncTable(b);
+      const meta = (C_META[i] >>> (p === BLACK ? 0 : 8)) & 255;
+      assert(meta === (tier | (hi << 4)), row + ' 增量评分');
+      b[i] = p;
+      assert(openThreeCount(b, p) === hi, row + ' 活三计数');
+    }
+  }
 
   b = makeBoard();
   b[idx(5, 7)] = b[idx(6, 7)] = b[idx(7, 5)] = b[idx(7, 6)] = BLACK; // 黑在 (7,7) 有双活三 VCT

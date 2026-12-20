@@ -896,13 +896,10 @@ function pointTierEx(b, x, y, p) {
     else if (run === 3) t = open === 2 ? ((o1 || o2 || g1 || g2) ? T.OTHREE : T.THREE) : (open === 1 ? T.THREE : T.NONE);
     else if (run === 2) t = open === 2 ? T.OTWO : (open === 1 ? T.TWO : T.NONE);
     else if (run === 1) t = open === 2 ? T.TWO : (open === 1 ? T.ONE : T.NONE);
-    if (gapLen >= 4 && open >= 1 && t < T.BROKEN) t = T.BROKEN;
-    /* ㉒ 跳三（gapLen>=3, run<3）必须至少一侧外端（o1/o2）为空才能形成跳活三（T.BROKEN）；
-       若跨空连子外端已被堵死（如 _X_XXO），则仅有一处成四点，实为跳眠三（T.THREE），
-       旧逻辑因 e1 指向内部跳空而使 open===2 恒成立，误将死端跳眠三升格为 7e5 的 T.BROKEN。 */
-    if (gapLen >= 3 && open >= 2 && t < T.OTHREE && run < 3) {
-      const jOpen = (g1 > 0 && o1) || (g2 > 0 && o2);
-      t = Math.max(t, jOpen ? T.BROKEN : T.THREE);
+    /* 跳活三只能跨一个空格，且补齐后两端仍空；两侧隔子不能相加。冲四由下方连五点判定。 */
+    if (gapLen >= 3 && open === 2 && run < 3) {
+      const jOpen = (run + g1 === 3 && o1) || (run + g2 === 3 && o2);
+      t = jOpen ? T.BROKEN : T.THREE;
     }
     /* ㉗ 死空间（总可延展长度 < 5）不可能成五，直接归零；两端外侧皆堵死的假活三 O_XXX_O 也在上方降为 T.THREE */
     if ((r1 | g1 | r2 | g2) && !o1 && !o2 && gapLen + open < 5) t = T.NONE;
@@ -911,11 +908,7 @@ function pointTierEx(b, x, y, p) {
     if (e2 >= 0 && run + g2 >= 4) THR_BUF[THR_N++] = e2;
     if (THR_N > before && t < T.FOUR) t = T.FOUR;
     if (t > best) best = t;
-    const isJumpOpen3 = t === T.BROKEN && (
-      (g1 > 0 && run + g1 === 3 && e2 >= 0 && o1) ||
-      (g2 > 0 && run + g2 === 3 && e1 >= 0 && o2)
-    );
-    if (t >= T.OTHREE || isJumpOpen3) hi++;
+    if (t >= T.BROKEN) hi++;
     else if (t >= T.THREE) mid++;
   }
   if (THR_N >= 2) { P_RES.t = T.OFOUR; P_RES.hi = 0; P_RES.mid = 0; return P_RES; }
@@ -1888,18 +1881,16 @@ function packDirOne(r1, g1, e1, o1, r2, g2, e2, o2) {
   else if (run === 3) t = open === 2 ? ((o1 || o2 || g1 || g2) ? T.OTHREE : T.THREE) : (open === 1 ? T.THREE : T.NONE);
   else if (run === 2) t = open === 2 ? T.OTWO : (open === 1 ? T.TWO : T.NONE);
   else if (run === 1) t = open === 2 ? T.TWO : (open === 1 ? T.ONE : T.NONE);
-  if (gapLen >= 4 && open >= 1 && t < T.BROKEN) t = T.BROKEN;
-  if (gapLen >= 3 && open >= 2 && t < T.OTHREE && run < 3) {
-    const jOpen = (g1 > 0 && o1) || (g2 > 0 && o2);
-    t = Math.max(t, jOpen ? T.BROKEN : T.THREE);
+  if (gapLen >= 3 && open === 2 && run < 3) {
+    const jOpen = (run + g1 === 3 && o1) || (run + g2 === 3 && o2);
+    t = jOpen ? T.BROKEN : T.THREE;
   }
   if (!o1 && !o2 && gapLen + open < 5) t = T.NONE;
   let thr = 0;
   if (e1 >= 0 && run + g1 >= 4) thr++;
   if (e2 >= 0 && run + g2 >= 4) thr++;
   if (thr && t < T.FOUR) t = T.FOUR;
-  const isJumpOpen3 = t === T.BROKEN && ((g1 > 0 && run + g1 === 3 && e2 >= 0 && o1) || (g2 > 0 && run + g2 === 3 && e1 >= 0 && o2));
-  const hi = (t >= T.OTHREE || isJumpOpen3) ? 1 : 0;
+  const hi = (t >= T.BROKEN) ? 1 : 0;
   const mid = (!hi && t >= T.THREE) ? 1 : 0;
   return t | (thr << 4) | (hi << 6) | (mid << 7);
 }
