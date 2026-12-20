@@ -51,15 +51,20 @@ const click = el => el.dispatchEvent(new window.MouseEvent('click', { bubbles: t
   assert(!$('modalHelp').classList.contains('open'), '点击「知道了」关闭说明');
   assert(window.localStorage.getItem('yimoku:seenHelp') === '1', '已记录看过说明');
 
+  // visibility 在淡出结束后才切换；关闭瞬间就要退出 Tab 顺序。
+  const overlays = [...document.querySelectorAll('.popover, .modal')];
+  assert(overlays.length === 5 && overlays.every(el => el.hasAttribute('inert')), '关闭的浮层立即不可交互');
   /* ---- 关闭态的弹层/模态不可被键盘聚焦（visibility:hidden）---- */
   const vis = id => window.getComputedStyle($(id)).visibility;
   ['palettePop', 'menuPop', 'modalHelp', 'modalRecords', 'modalClear'].forEach(id =>
     assert(vis(id) === 'hidden', id + ' 关闭时应为 visibility:hidden（实际：' + vis(id) + '）'));
   assert($('menuBtn').getAttribute('aria-expanded') === 'false', '菜单关闭时 aria-expanded=false');
   click($('menuBtn'));
+  assert(!$('menuPop').hasAttribute('inert'), '打开菜单时恢复交互');
   assert(vis('menuPop') === 'visible', '菜单打开时可见');
   assert($('menuBtn').getAttribute('aria-expanded') === 'true', '菜单打开时 aria-expanded=true');
   document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert($('menuPop').hasAttribute('inert'), '菜单淡出时不再接受焦点');
   assert(!$('menuPop').classList.contains('open'), 'Esc 关闭菜单');
   assert($('menuBtn').getAttribute('aria-expanded') === 'false', '菜单关闭后 aria-expanded 复位');
   assert(document.activeElement === $('menuBtn'), 'Esc 关闭弹层后焦点回到触发按钮');
@@ -72,6 +77,7 @@ const click = el => el.dispatchEvent(new window.MouseEvent('click', { bubbles: t
   const key = (k, extra) => document.dispatchEvent(new window.KeyboardEvent('keydown', Object.assign({ key: k, bubbles: true, cancelable: true }, extra)));
   $('menuBtn').focus(); click($('menuBtn'));
   $('mClear').focus(); click($('mClear'));
+  assert(!$('modalClear').hasAttribute('inert'), '打开确认框时恢复交互');
   assert($('modalClear').classList.contains('open'), '菜单「清除记录」打开确认框');
   assert(document.activeElement === $('clearCancel'), '确认框打开后焦点落在「取消」（实际：' + (document.activeElement && document.activeElement.id) + '）');
   $('clearConfirm').focus(); key('Tab');
