@@ -3343,14 +3343,19 @@ function updateStatus() {
 
 /* ---------- 棋谱 ---------- */
 const flashTimers = new Map();
+function playCellAnimation(el, name) {
+  if (el.classList.contains(name)) {
+    el.classList.remove(name);
+    void el.offsetWidth; // 仅重播时需要先让移除动画的样式生效
+  }
+  el.classList.add(name);
+}
 function highlightMoveCell(cellIndex) {
   const el = cellsEl[cellIndex];
   if (!el) return;
   /* 700ms 内再次点击同一手：上一次的定时器会在新动画播到一半时把类摘掉，先取消它 */
   if (flashTimers.has(el)) clearTimeout(flashTimers.get(el));
-  el.classList.remove('flash');
-  void el.offsetWidth;
-  el.classList.add('flash');
+  playCellAnimation(el, 'flash');
   flashTimers.set(el, setTimeout(() => { flashTimers.delete(el); el.classList.remove('flash'); }, 700));
 }
 /* 重开/悔棋后那一手已不在盘上：仍在播的闪框动画会在已清空的格子（或紧接着落在同格的新子）上播完，先全部取消。 */
@@ -3657,7 +3662,7 @@ function tryPlace(x, y) {
   const i = idx(x, y);
   if (S.board[i]) {
     const el = cellsEl[i];
-    if (el) { el.classList.remove('wig'); void el.offsetWidth; el.classList.add('wig'); }
+    if (el) playCellAnimation(el, 'wig');
     return false;
   }
   return doMove(x, y);

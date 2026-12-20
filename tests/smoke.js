@@ -360,6 +360,23 @@ const click = el => el.dispatchEvent(new window.MouseEvent('click', { bubbles: t
     observer.disconnect();
   }
 
+  /* 首播无需读取布局；重播才需让浏览器先应用移除动画类的样式。 */
+  {
+    const cell = document.querySelector('.cell[data-x="7"][data-y="7"]');
+    let reads = 0;
+    Object.defineProperty(cell, 'offsetWidth', { configurable: true, get() { reads++; return 0; } });
+    click(cell);
+    for (const [target, name] of [[cell, 'wig'], [$('mList').firstElementChild, 'flash']]) {
+      reads = 0;
+      click(target);
+      assert(cell.classList.contains(name) && reads === 0, name + ' 首播不读布局');
+      click(target);
+      assert(cell.classList.contains(name) && reads === 1, name + ' 重播只读一次布局');
+    }
+    delete cell.offsetWidth;
+    click($('restartBtn'));
+  }
+
   /* ---- 悔棋与重开清掉棋谱高亮与无效落子抖动类，空盘上不得残留状态类 ---- */
   window.eval('setMode("pvp")');
   click(document.querySelector('.cell[data-x="7"][data-y="7"]'));
