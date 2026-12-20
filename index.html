@@ -3516,11 +3516,13 @@ function endGame(winner, cells, automatic = false) {
     resultText.textContent = head + ' · 第 ' + S.moves.length + ' 手 · 用时 ' + fmt(elapsedMs());
   }
   bar.classList.add('show');
-  /* AI 终局只核对并清档一次。无法确认或清除原存档时，别页可能已结算或仍能重放，
-     只展示结果。若从未成功存档，则保留无存储环境下的内存计分。 */
-  if (!saveSession(automatic) && automatic && lastSessionJSON !== null) {
-    refreshRecords();
-    return;
+  /* 自动应手无法核实或清档时，别页可能已经结算。玩家主动落子也要防止
+     清档失败后重放同一局；从未存下棋谱时仍可在内存计分。 */
+  if (!saveSession(automatic) && lastSessionJSON !== null) {
+    if (automatic || (lastSessionJSON !== 'null' && store.get('session', null, lastSessionJSON) === lastSessionJSON)) {
+      refreshRecords();
+      return;
+    }
   }
   recordResult();
 }

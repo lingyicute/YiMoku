@@ -261,6 +261,25 @@ for (const denied of [true, false]) {
   blocked.close(); replay.close();
 }
 
+/* 玩家落下制胜一手，清档失败但战绩仍可写时，重载可再次落下同一手。 */
+for (const mode of ['ai', 'pvp']) {
+  const pending = { v: 1, mode, side: 1, diff: 'easy', acc: 5000,
+    moves: [[0,0],[0,1],[1,0],[1,1],[2,0],[2,1],[3,0],[3,1]] };
+  const { w, d, close } = boot(pending);
+  const set = w.Storage.prototype.setItem;
+  w.Storage.prototype.setItem = function (k, value) {
+    if (k === KEY) throw new Error('denied');
+    return set.call(this, k, value);
+  };
+  clickCell(w, d, 4, 0);
+  const records = w.localStorage.getItem('yimoku:records');
+  ok(mode + ' 清档失败仍显示胜负，不提前结算', w.eval('S.over && S.winner === 1 && S.lastRecordSnapshot === null') && !records);
+  const replay = boot(JSON.parse(w.localStorage.getItem(KEY)), records ? { records } : {});
+  clickCell(replay.w, replay.d, 4, 0);
+  ok(mode + ' 重新加载后只计一次玩家胜利', replay.w.eval('S.records.total === 1'));
+  close(); replay.close();
+}
+
 /* 异步 storage 事件尚未送达时，结算和悔棋也不能覆盖别的标签页战绩。 */
 {
   const { w, d, close } = boot();
