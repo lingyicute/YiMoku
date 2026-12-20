@@ -1665,7 +1665,8 @@ function vctDefences(b, atk, out, l) {
 function vctCands(b, atk, l, root = false) {
   const clLen = candidateBuf(b, 2);
   const out = [];
-  const baseO3 = l === 3 || (root && l > 3) ? vctOpenThrees(b, atk) : 0;
+  /* 只有三步筛选中的单活三需要查已有活三；根候选还要兼顾浅层。 */
+  let baseO3 = l === 3 || (root && l > 3) ? -1 : 0;
   for (let q = 0; q < clLen; q++) {
     const i = CAND_BUF[q];
     pointTierEx(b, i % N, (i / N) | 0, atk);
@@ -1673,7 +1674,8 @@ function vctCands(b, atk, l, root = false) {
     if (t === T.FIVE) return [{ i, k: 1e9 }];
     const hi = P_RES.hi, mid = P_RES.mid;
     if (t < T.FOUR && !hi) continue;
-    const minLen = t >= T.FOUR ? 2 : (hi >= 2 || baseO3 || mid ? 3 : 4);
+    if (baseO3 < 0 && t < T.FOUR && hi === 1 && !mid) baseO3 = openThreeCount(b, atk, 1);
+    const minLen = t >= T.FOUR ? 2 : (hi >= 2 || mid || baseO3 > 0 ? 3 : 4);
     if (l < minLen) continue;
     const k = (t >= T.OFOUR ? 40 : 0) + (t >= T.FOUR ? 20 : 0) + hi * 4 + mid;
     out.push(root ? { i, k, minLen } : { i, k });
@@ -1686,7 +1688,7 @@ function vctCands(b, atk, l, root = false) {
 function vctStepForced(b, atk, blk, l, depth) {
   if (depth >= VCT_MAX_PLY || vctStopped()) return 0;
   b[blk] = atk;
-  const hasO3 = vctOpenThrees(b, atk) > 0;
+  const hasO3 = openThreeCount(b, atk, 1) > 0;
   b[blk] = EMPTY;
   const nl = hasO3 ? l + 1 : l;
   return nl >= 1 ? vctTry(b, atk, blk, nl, depth) : 0;
