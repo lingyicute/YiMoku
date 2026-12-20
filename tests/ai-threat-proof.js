@@ -78,6 +78,16 @@ function test(name, fn) {
   catch (error) { failed++; console.error('FAIL ' + name + ': ' + error.message); }
 }
 const e = engine();
+test('blocked four windows never count or hide a later winning point', () => {
+  for (const side of [1, 2]) for (let gap = 0; gap < 5; gap++) {
+    const b = new Uint8Array(225);
+    b.fill(side, 0, 5);
+    b[gap] = b[5] = 3 - side;
+    assert.deepEqual(e.captured(b, side), { n: 0, i: -1 });
+    b.fill(side, 15, 19);
+    assert.deepEqual(e.captured(b, side), { n: 1, i: 19 });
+  }
+});
 test('VCT root filters before the candidate cap at each depth', () => {
   // Observe all root attempts without descending into a proof or stopping at a win.
   const compare = new Function('performance', src + `

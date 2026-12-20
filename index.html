@@ -1021,12 +1021,8 @@ function nextThreatStamp() {
   if (thrStamp >= 0x7fffffff) { thrMark.fill(0); thrStamp = 0; }
   return ++thrStamp;
 }
-/* ⑥ 滑动窗口版：逐窗维护（己方子数, 空点数, 对方子数）三个计数，窗口滑动
-   每步只读 2 格（旧版每窗重读 5 格）。命中「4 子 + 1 空」时才回扫 5 格定位
-   那个空格——命中本身是稀有事件，均摊成本可忽略。cs+ce+co 恒等于 5，
-   故 cs===4 && ce===1 已蕴含 co===0，与旧版 (ok && c===4) 完全等价。
-   新增 need 参数：调用方只关心「>0」或「>=2」时提前收工（默认仍返回精确总数，
-   兼容 selfTest 的精确断言）。 */
+/* 窗口只维护己方子数。恰好四子时回扫定位唯一空点；若余下一格是对手棋子，
+   就没有空点可计。need 允许在找到足够多的不同成五点时提前返回。 */
 function fiveThreatCount(b, side, need, capture) {
   const NEED = need === undefined ? Infinity : need;
   if (capture) capture[0] = -1;
@@ -1035,13 +1031,10 @@ function fiveThreatCount(b, side, need, capture) {
   if (AI_FAST_LEAF) {
     for (let li = 0; li < LINES.length; li++) {
       const line = LINES[li], len = line.length;
-      let cs = 0, ce = 0, co = 0;
-      for (let k = 0; k < 5; k++) {
-        const v = b[line[k]];
-        if (v === side) cs++; else if (v === EMPTY) ce++; else co++;
-      }
+      let cs = 0;
+      for (let k = 0; k < 5; k++) cs += +(b[line[k]] === side);
       for (let st = 0; ; st++) {
-        if (cs === 4 && ce === 1) {
+        if (cs === 4) {
           for (let k = 0; k < 5; k++) {
             const c = line[st + k];
             if (b[c] === EMPTY) {
@@ -1055,9 +1048,7 @@ function fiveThreatCount(b, side, need, capture) {
           }
         }
         if (st + 5 >= len) break;
-        const vo = b[line[st]], vn = b[line[st + 5]];
-        if (vo === side) cs--; else if (vo === EMPTY) ce--; else co--;
-        if (vn === side) cs++; else if (vn === EMPTY) ce++; else co++;
+        cs += (b[line[st + 5]] === side) - (b[line[st]] === side);
       }
     }
     return n;
