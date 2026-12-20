@@ -3203,31 +3203,23 @@ function restoreSession(raw) {
     if (s.moves.length >= N * N) return false;
     const acc = storageNumber(s.acc);
     if (!Number.isFinite(acc) || acc < 0) return false;
-    const seen = new Uint8Array(N * N);
+    /* 在临时棋盘上逐手校验，已落子的位置同时用来查重。 */
+    const board = makeBoard(), moves = [];
     for (const m of s.moves) {
       if (!Array.isArray(m) || m.length !== 2 || !Number.isInteger(m[0]) || !Number.isInteger(m[1]) ||
           !inB(m[0], m[1])) return false;
-      const i = idx(m[0], m[1]);
-      if (seen[i]) return false;                       // 重复落点
-      seen[i] = 1;
-    }
-    /* 用真实行棋顺序重放并校验胜负：未结束的对局不应含任何一手成五。 */
-    let board = makeBoard();
-    for (let k = 0; k < s.moves.length; k++) {
-      const [x, y] = s.moves[k], p = k % 2 === 0 ? BLACK : WHITE;
-      board[idx(x, y)] = p;
-      if (winLine(board, x, y)) return false;
+      const [x, y] = m, i = idx(x, y), p = moves.length % 2 === 0 ? BLACK : WHITE;
+      if (board[i]) return false;
+      board[i] = p;
+      if (makesFive(board, x, y)) return false;
+      moves.push({ i, p, x, y });
     }
     /* 校验通过后再改动运行时状态，避免半途失败留下脏局面。 */
     S.mode = s.mode; S.diff = s.diff; S.side = s.side;
     saveSettings(); syncPills();
-    resetBoard();
-    for (let k = 0; k < s.moves.length; k++) {
-      const [x, y] = s.moves[k], i = idx(x, y), p = k % 2 === 0 ? BLACK : WHITE;
-      S.board[i] = p;
-      S.moves.push({ i: i, p: p, x: x, y: y });
-      paintCell(i);
-    }
+    resetBoard(board);
+    S.moves = moves;
+    for (const m of moves) paintCell(m.i);
     markLast(S.moves[S.moves.length - 1].i);
     S.started = true; S.acc = acc; S.timerRun = false;
     startTimer();
@@ -3744,12 +3736,12 @@ function undo() {
   saveSession();
 }
 /* 读档也要重置界面，但不能写空存档或提前排程 AI 首手。 */
-function resetBoard() {
+function resetBoard(board = makeBoard()) {
   cancelAI();
   clearWinTimer();
   clearMoveFlash();
   /* 只重绘原有棋子；末手、胜线和光标分别由 markLast、markWin、syncBoardState 清理。 */
-  S.board = makeBoard();
+  S.board = board;
   S.moves.forEach(m => paintCell(m.i));
   S.moves = []; S.over = false; S.winner = 0;
   S.started = false; S.acc = 0; S.timerRun = false; S.cursorVisible = false;
