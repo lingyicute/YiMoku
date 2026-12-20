@@ -3182,8 +3182,12 @@ function restoreSession(raw) {
       moves.push({ i, p, x, y });
     }
     /* 校验通过后再改动运行时状态，避免半途失败留下脏局面。 */
-    S.mode = s.mode; S.diff = s.diff; S.side = s.side;
-    saveSettings(); syncPills();
+    if (S.mode !== s.mode || S.diff !== s.diff || S.side !== s.side) {
+      S.mode = s.mode; S.diff = s.diff; S.side = s.side;
+      /* 别页已换局时只恢复本页界面，不把旧设置写回去。 */
+      if (store.get('session', null) === raw) saveSettings();
+      syncPills();
+    }
     resetBoard(board);
     S.moves = moves;
     for (const m of moves) paintCell(m.i);

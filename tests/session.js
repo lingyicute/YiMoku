@@ -191,6 +191,29 @@ const clickCell = (w, d, x, y) => {
   }
 }
 
+/* 读档时别页已改设置并换局，旧棋局只在本页恢复。 */
+for (const changed of [false, true]) {
+  const session = { v: 1, mode: 'pvp', diff: 'hard', side: 2, moves: [[1,1]], acc: 5000 };
+  const { w, close } = boot(session, {}, w => {
+    const get = w.Storage.prototype.getItem;
+    w.Storage.prototype.getItem = function (key) {
+      const value = get.call(this, key);
+      if (changed && key === KEY) {
+        w.Storage.prototype.getItem = get;
+        this.setItem('yimoku:mode', 'ai');
+        this.setItem('yimoku:diff', 'expert');
+        this.setItem('yimoku:side', '1');
+        this.setItem(KEY, 'null');
+      }
+      return value;
+    };
+  });
+  const prefs = ['mode', 'diff', 'side'].map(k => w.localStorage.getItem('yimoku:' + k)).join();
+  ok('本页按原存档恢复设置', w.eval('S.mode === "pvp" && S.diff === "hard" && S.side === 2'));
+  ok(changed ? '换局后不覆盖别页设置' : '存档未变时同步设置', prefs === (changed ? 'ai,expert,1' : 'pvp,hard,2'));
+  close();
+}
+
 /* 读不到战绩不等于战绩已删除；无法核对快照时也不能写回。 */
 for (const denied of [true, false]) {
   const records = JSON.stringify({ total: 3, pvp: { w: 3 } });
