@@ -844,9 +844,7 @@ const STEP_P = new Uint8Array(N * N * 4), STEP_M = new Uint8Array(N * N * 4);
     }
   }
 })();
-const threatMark = new Int32Array(N * N);
-let markStamp = 0;
-/* ① 附带产物：本次调用发现的“落子即可连五”的格子（去重后，最多 8 个）。
+/* 八条射线只在落点相交，每条最多贡献首个空点，无需去重。
    VCF 搜索直接复用它，不必再全盘扫描一遍找挡点。 */
 const THR_BUF = new Int32Array(8);
 let THR_N = 0;
@@ -867,9 +865,7 @@ function pointTierEx(b, x, y, p) {
           且跳四方向（run<4 但 dirThr=1）此前仅按 BROKEN 计入 mid 而非 hi。
        2) 跳活三（_XX_X_ / _X_XX_，即 run+g1===3 且两端空 e2>=0 && o1）：与连活三同等逼迫，
           计入 hi 后，「双跳活三」与「连活三+跳活三」均可触发 dualMult 的 5 倍复合加权。 */
-  if (markStamp >= 0x7fffffff) { threatMark.fill(0); markStamp = 0; }
-  markStamp++;
-  let best = T.NONE, threatCount = 0, hi = 0, mid = 0;
+  let best = T.NONE, hi = 0, mid = 0;
   const sbase = i * 4;
   for (let d = 0; d < 4; d++) {
     const off = OFF4[d];                             // dx/dy 已被步长表取代，不再需要
@@ -910,22 +906,10 @@ function pointTierEx(b, x, y, p) {
     }
     /* ㉗ 死空间（总可延展长度 < 5）不可能成五，直接归零；两端外侧皆堵死的假活三 O_XXX_O 也在上方降为 T.THREE */
     if ((r1 | g1 | r2 | g2) && !o1 && !o2 && gapLen + open < 5) t = T.NONE;
-    let dirThr = 0;
-    if (e1 >= 0 && run + g1 >= 4) {
-      dirThr = 1;
-      if (threatMark[e1] !== markStamp) {
-        threatMark[e1] = markStamp; threatCount++;
-        if (THR_N < 8) THR_BUF[THR_N++] = e1;
-      }
-    }
-    if (e2 >= 0 && run + g2 >= 4) {
-      dirThr = 1;
-      if (threatMark[e2] !== markStamp) {
-        threatMark[e2] = markStamp; threatCount++;
-        if (THR_N < 8) THR_BUF[THR_N++] = e2;
-      }
-    }
-    if (dirThr && t < T.FOUR) t = T.FOUR;
+    const before = THR_N;
+    if (e1 >= 0 && run + g1 >= 4) THR_BUF[THR_N++] = e1;
+    if (e2 >= 0 && run + g2 >= 4) THR_BUF[THR_N++] = e2;
+    if (THR_N > before && t < T.FOUR) t = T.FOUR;
     if (t > best) best = t;
     const isJumpOpen3 = t === T.BROKEN && (
       (g1 > 0 && run + g1 === 3 && e2 >= 0 && o1) ||
@@ -934,8 +918,8 @@ function pointTierEx(b, x, y, p) {
     if (t >= T.OTHREE || isJumpOpen3) hi++;
     else if (t >= T.THREE) mid++;
   }
-  if (threatCount >= 2) { P_RES.t = T.OFOUR; P_RES.hi = 0; P_RES.mid = 0; return P_RES; }
-  if (threatCount === 1) { P_RES.t = Math.max(best, T.FOUR); P_RES.hi = hi; P_RES.mid = mid; return P_RES; }
+  if (THR_N >= 2) { P_RES.t = T.OFOUR; P_RES.hi = 0; P_RES.mid = 0; return P_RES; }
+  if (THR_N === 1) { P_RES.t = Math.max(best, T.FOUR); P_RES.hi = hi; P_RES.mid = mid; return P_RES; }
   P_RES.t = best; P_RES.hi = hi; P_RES.mid = mid;
   return P_RES;
 }

@@ -38,7 +38,7 @@ function engine(slow = false) {
         }
         return true;
       },
-      stamps(n) { thrStamp = markStamp = n; },
+      stamps(n) { thrStamp = n; },
       captured(b, side) { const out = []; return { n: fiveThreatCount(b, side, 2, out), i: out[0] }; },
       forced(b, ai, side) { return evalForcedLine(b, ai, side, 0, LEAF_Q_MAX); },
       fastLeaf(b, ai, side) {
