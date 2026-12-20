@@ -3272,18 +3272,20 @@ function buildBoard() {
     c.tabIndex = -1;
     c.setAttribute('aria-label', coord(x, y));
     c.innerHTML = '<i class="s"></i>';
-    c.addEventListener('focus', () => {
-      S.cursor.x = x; S.cursor.y = y;
-      /* 只有键盘带来的焦点才唤出光标框：鼠标/触屏点击后不该在刚落的子上留一圈
-         （与 .cell:focus-visible 的取舍一致）。旧浏览器不识别该选择器会抛错，按原行为处理 */
-      let viaKeyboard = true;
-      try { viaKeyboard = c.matches(':focus-visible'); } catch (e) {}
-      if (viaKeyboard) S.cursorVisible = true;
-      syncBoardState();
-    });
     frag.appendChild(c);
     cellsEl[idx(x, y)] = c;
   }
+  boardEl.addEventListener('focus', e => {
+    const c = e.target;
+    if (!c.classList.contains('cell')) return;
+    S.cursor.x = +c.dataset.x; S.cursor.y = +c.dataset.y;
+    /* 只有键盘带来的焦点才唤出光标框：鼠标/触屏点击后不该在刚落的子上留一圈
+       （与 .cell:focus-visible 的取舍一致）。旧浏览器不识别该选择器会抛错，按原行为处理 */
+    let viaKeyboard = true;
+    try { viaKeyboard = c.matches(':focus-visible'); } catch (e) {}
+    if (viaKeyboard) S.cursorVisible = true;
+    syncBoardState();
+  }, true);
   boardEl.appendChild(frag);
   cellsEl[S.tabCell].tabIndex = 0;
   const ch = $('colHeads'), rh = $('rowHeads');
@@ -3324,9 +3326,6 @@ function syncBoardState() {
     if (S.prevCursor >= 0 && cellsEl[S.prevCursor]) cellsEl[S.prevCursor].classList.remove('cursor');
     if (curIdx >= 0 && cellsEl[curIdx]) {
       cellsEl[curIdx].classList.add('cursor');
-      if (document.activeElement && document.activeElement.classList.contains('cell') && document.activeElement !== cellsEl[curIdx]) {
-        cellsEl[curIdx].focus();
-      }
     }
     S.prevCursor = curIdx;
   }
@@ -3905,9 +3904,10 @@ function onKey(e) {
     S.cursor.x = Math.max(0, Math.min(N - 1, S.cursor.x + nav[k][0]));
     S.cursor.y = Math.max(0, Math.min(N - 1, S.cursor.y + nav[k][1]));
     S.cursorVisible = true;
-    syncBoardState();
-    /* 焦点跟随光标：否则它仍停在此前点过的按钮（重开、悔棋、药丸…）上，空格/回车激活的是那个按钮而不是落子 */
-    cellsEl[idx(S.cursor.x, S.cursor.y)].focus();
+    /* 换格时由 focus 同步；已在边界的同一格不会再次触发 focus。 */
+    const cell = cellsEl[idx(S.cursor.x, S.cursor.y)];
+    if (document.activeElement === cell) syncBoardState();
+    else cell.focus();
     return;
   }
   if (k === ' ' || k === 'enter') {
