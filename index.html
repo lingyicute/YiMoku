@@ -2016,43 +2016,35 @@ function openThreeFlat(b, lbase, len, side) {
   }
   return n;
 }
+/* 五格各占两位，低位为窗口起点。混色窗不计分，四子窗只有一个空点。 */
+const WIN5_SCORE = new Int32Array(1 << 10), WIN5_GAP = new Uint8Array(1 << 10);
+for (let key = 0; key < WIN5_SCORE.length; key++) {
+  let cb = 0, cw = 0;
+  for (let k = 0; k < 5; k++) {
+    const v = (key >>> (2 * k)) & 3;
+    if (v === BLACK) cb++; else if (v === WHITE) cw++; else WIN5_GAP[key] = k;
+  }
+  if (!(cb && cw)) WIN5_SCORE[key] = FSCR[cb] - FSCR[cw];
+}
 function computeLine(b, li) {
   const lbase = li * 16, len = LINE_LEN[li];
-  let cb = 0, cw = 0, scr = 0, has3B = 0, has3W = 0, fb0 = -1, fb1 = -1, fw0 = -1, fw1 = -1;
-  for (let k = 0; k < 5; k++) {
-    const v = b[LINE_FLAT[lbase + k]];
-    if (v === BLACK) cb++; else if (v === WHITE) cw++;
-  }
-  for (let st = 0; ; st++) {
-    if (!(cb && cw)) {
-      if (cb) {
-        scr += FSCR[cb];
-        if (cb === 4) {
-          for (let k = 0; k < 5; k++) {
-            const c = LINE_FLAT[lbase + st + k];
-            if (b[c] === EMPTY) {
-              if (fb0 < 0) fb0 = c; else if (c !== fb0 && fb1 < 0) fb1 = c;
-              break;
-            }
-          }
-        } else if (cb === 3) has3B = 1;
-      } else if (cw) {
-        scr -= FSCR[cw];
-        if (cw === 4) {
-          for (let k = 0; k < 5; k++) {
-            const c = LINE_FLAT[lbase + st + k];
-            if (b[c] === EMPTY) {
-              if (fw0 < 0) fw0 = c; else if (c !== fw0 && fw1 < 0) fw1 = c;
-              break;
-            }
-          }
-        } else if (cw === 3) has3W = 1;
-      }
+  let scr = 0, has3B = 0, has3W = 0, fb0 = -1, fb1 = -1, fw0 = -1, fw1 = -1;
+  let key = b[LINE_FLAT[lbase]] | (b[LINE_FLAT[lbase + 1]] << 2) |
+    (b[LINE_FLAT[lbase + 2]] << 4) | (b[LINE_FLAT[lbase + 3]] << 6);
+  for (let st = lbase; st <= lbase + len - 5; st++) {
+    key |= b[LINE_FLAT[st + 4]] << 8;
+    const v = WIN5_SCORE[key];
+    scr += v;
+    if (v === FSCR[3]) has3B = 1;
+    else if (v === -FSCR[3]) has3W = 1;
+    else if (v === FSCR[4]) {
+      const c = LINE_FLAT[st + WIN5_GAP[key]];
+      if (fb0 < 0) fb0 = c; else if (c !== fb0 && fb1 < 0) fb1 = c;
+    } else if (v === -FSCR[4]) {
+      const c = LINE_FLAT[st + WIN5_GAP[key]];
+      if (fw0 < 0) fw0 = c; else if (c !== fw0 && fw1 < 0) fw1 = c;
     }
-    if (st + 5 >= len) break;
-    const vo = b[LINE_FLAT[lbase + st]], vn = b[LINE_FLAT[lbase + st + 5]];
-    if (vo === BLACK) cb--; else if (vo === WHITE) cw--;
-    if (vn === BLACK) cb++; else if (vn === WHITE) cw++;
+    key >>>= 2;
   }
   L_SCR[li] = scr;
   L_O3B[li] = has3B ? openThreeFlat(b, lbase, len, BLACK) : 0;

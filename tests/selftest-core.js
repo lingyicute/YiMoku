@@ -433,6 +433,28 @@ function selfTest() {
   assert(vgPick && vgPick.i === idx(2, 2) && !vgPick.guarded,
     '㉛ guardAgainstVcf：无真正解杀手时应原样返回 pick（实际 ' + JSON.stringify(vgPick) + '）');
 
+  /* 穷举七格线：三个重叠窗口，含同一空点重复成五和不同空点成五。 */
+  const li7 = LINES.findIndex(line => line.length === 7), line7 = LINES[li7];
+  b = makeBoard();
+  for (let n = 0; n < 3 ** 7; n++) {
+    let code = n, score = 0;
+    for (const i of line7) { b[i] = code % 3; code = Math.floor(code / 3); }
+    const black = new Set(), white = new Set();
+    for (let st = 0; st < 3; st++) {
+      const cells = line7.slice(st, st + 5);
+      const nb = cells.filter(i => b[i] === BLACK).length, nw = cells.filter(i => b[i] === WHITE).length;
+      if (nb && nw) continue;
+      score += FSCR[nb] - FSCR[nw];
+      if (nb === 4 || nw === 4) (nb ? black : white).add(cells.find(i => !b[i]));
+    }
+    computeLine(b, li7);
+    const [b0 = -1, b1 = -1] = black, [w0 = -1, w1 = -1] = white;
+    assert(L_SCR[li7] === score && L_FB0[li7] === b0 && L_FB1[li7] === b1 &&
+      L_FW0[li7] === w0 && L_FW1[li7] === w1 &&
+      L_O3B[li7] === openThreeOnLine(b, line7, BLACK) && L_O3W[li7] === openThreeOnLine(b, line7, WHITE),
+      '七格线逐窗对照：' + n);
+  }
+
   /* ---- ㉗ 假活三 O_XXX_O 与死空间修正 + pick 自身为废四拦截 + 4 手 VCT + 增量线表一致性 ---- */
   b = makeBoard();
   b[idx(4, 7)] = b[idx(10, 7)] = WHITE;
