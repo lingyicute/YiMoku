@@ -1066,7 +1066,7 @@ function fiveThreatCount(b, side, need, capture) {
   }
   return n;
 }
-/* 成四点必在某个「己子 ≥3、无对方子」的五格窗内：先圈出这些空点，威胁扫描只对它们评型。 */
+/* 成四点必在某个「己子 ≥3、无对方子」的五格窗内，活三点则需 ≥2：先圈出这些空点，威胁扫描只对它们评型。 */
 const SPOT_MARK = new Int32Array(N * N);
 let spotStamp = 0;
 function markSpots(b, side, min) {
@@ -1658,12 +1658,13 @@ function vctDefences(b, atk, out, l) {
 /* 攻方候选：造四或造活三，按威胁强度降序（剩余步数 l<=2 时活三来不及兑现，仅保留造四手；
    l===3 且盘面尚无活三时，单活三无眠三伴生必被一步封死，仅保留双活三或带眠三的复合活三） */
 function vctCands(b, atk, l, root = false) {
-  const clLen = candidateBuf(b, 2);
+  const clLen = markSpots(b, atk, 2) ? candidateBuf(b, 2) : 0;
   const out = [];
   /* 只有三步筛选中的单活三需要查已有活三；根候选还要兼顾浅层。 */
   let baseO3 = l === 3 || (root && l > 3) ? -1 : 0;
   for (let q = 0; q < clLen; q++) {
     const i = CAND_BUF[q];
+    if (SPOT_MARK[i] !== spotStamp) continue;
     pointTierEx(b, i % N, (i / N) | 0, atk);
     const t = P_RES.t;
     if (t === T.FIVE) return [{ i, k: 1e9 }];
