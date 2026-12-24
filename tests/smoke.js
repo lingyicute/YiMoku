@@ -830,6 +830,11 @@ const click = el => el.dispatchEvent(new window.MouseEvent('click', { bubbles: t
     activation.hasBeenActive = true;
     window.eval('playStoneSound(false);');
     assert(created === 1, '有过用户手势后应正常创建 AudioContext');
+    let resumed = 0;
+    window.eval('audioCtx').state = 'interrupted';
+    window.eval('audioCtx').resume = () => { resumed++; return Promise.resolve(); };
+    window.eval('playStoneSound(false);');
+    assert(resumed === 1, '被系统中断（interrupted）的音频上下文应恢复');
     window.eval('audioCtx = null;');
     window.AudioContext = origAC;
     let vibrated = 0;

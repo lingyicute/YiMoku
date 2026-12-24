@@ -2992,7 +2992,8 @@ function ensureAudio() {
   const ua = navigator.userActivation;
   if (!audioCtx && ua && !ua.hasBeenActive) return null;
   if (!audioCtx) audioCtx = new AudioCtor();
-  if (audioCtx.state === 'suspended') {
+  /* iOS Safari 在来电、切换应用后会停在非标准的 interrupted 状态，同样需要恢复。 */
+  if (audioCtx.state !== 'running') {
     const p = audioCtx.resume();
     if (p && typeof p.catch === 'function') p.catch(() => {});
   }
