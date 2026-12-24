@@ -1066,6 +1066,32 @@ function fiveThreatCount(b, side, need, capture) {
   }
   return n;
 }
+/* 成四点必在某个「己子 ≥3、无对方子」的五格窗内：先圈出这些空点，威胁扫描只对它们评型。 */
+const SPOT_MARK = new Int32Array(N * N);
+let spotStamp = 0;
+function markSpots(b, side, min) {
+  if (spotStamp >= 0x7fffffff) { SPOT_MARK.fill(0); spotStamp = 0; }
+  spotStamp++;
+  let any = false;
+  for (let li = 0; li < LINES.length; li++) {
+    const line = LINES[li];
+    let cs = 0, co = 0;
+    for (let k = 0; k < line.length; k++) {
+      const v = b[line[k]];
+      if (v === side) cs++; else if (v) co++;
+      if (k >= 5) {
+        const old = b[line[k - 5]];
+        if (old === side) cs--; else if (old) co--;
+      }
+      if (k < 4 || cs < min || co) continue;
+      for (let j = k - 4; j <= k; j++) {
+        const c = line[j];
+        if (!b[c]) { SPOT_MARK[c] = spotStamp; any = true; }
+      }
+    }
+  }
+  return any;
+}
 /* 活三计数（三连且两端均空；恰为三连——四连及以上由连五点判定覆盖）。
    ⑨ 补全标准活三的跳三形态：_XX_X_ 与 _X_XX_（6 格窗、恰 3 子、内部一空隔、
    两端空）——补上空隔即成两端空的活四，与 _XXX_ 同等逼迫，理应计入双活三判定。
@@ -1370,9 +1396,11 @@ function makesFiveNow(b, i, p) { b[i] = p; const w = makesFive(b, i % N, (i / N)
    最后是单威胁（FOUR，内部按伴生威胁 sub = hi*4+mid 降序优先搜冲四活三）。
    直接复用 pointTierEx 产出的 THR_BUF，vcfAnswer 不必再全盘扫描连五点。 */
 function vcfCandidates(b, atk) {
+  if (!markSpots(b, atk, 3)) return [];
   const clLen = candidateBuf(b, 2), out = [];
   for (let q = 0; q < clLen; q++) {
     const i = CAND_BUF[q];
+    if (SPOT_MARK[i] !== spotStamp) continue;
     pointTierEx(b, i % N, (i / N) | 0, atk);
     const tier = P_RES.t;
     if (tier === T.FIVE) return [{ i, tier, sub: 99, mn: 0, m0: -1, m1: -1 }];
@@ -1448,10 +1476,11 @@ function vcfRoot(b, atk, maxLen, t0, budget, preScored) {
   if (maxLen <= 1 || vcfStopped()) return null;
   let sc = preScored;
   if (!sc) {
-    const clLen = candidateBuf(b, 2);
+    const clLen = markSpots(b, atk, 3) ? candidateBuf(b, 2) : 0;
     sc = [];
     for (let q = 0; q < clLen; q++) {
       const i = CAND_BUF[q], x = i % N, y = (i / N) | 0;
+      if (SPOT_MARK[i] !== spotStamp) continue;
       pointTierEx(b, x, y, atk);
       const tier = P_RES.t;
       if (tier === T.FIVE) return { i, x, y, len: 1 };
@@ -1613,9 +1642,10 @@ function vctDefences(b, atk, out, l) {
     }
   }
   /* 4) 防方反冲四：只有攻方尚无连五点时才可能抢先（见文首推导） */
-  const clLen = candidateBuf(b, 2);
+  const clLen = markSpots(b, def, 3) ? candidateBuf(b, 2) : 0;
   for (let q = 0; q < clLen; q++) {
     const i = CAND_BUF[q];
+    if (SPOT_MARK[i] !== spotStamp) continue;
     pointTierEx(b, i % N, (i / N) | 0, def);
     if (P_RES.t >= T.OFOUR) return 0; // 防方已有连五或活四/双四反杀，当前攻着立即可证伪
     if (P_RES.t >= T.FOUR) {
